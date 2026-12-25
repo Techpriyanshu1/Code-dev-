@@ -33,12 +33,28 @@ import {
   startLocalServer,
   stopLocalServer,
 } from './server/localhostManager.ts';
+import {
+  createDatabase,
+  createTableVisual,
+  deleteDatabase,
+  deleteTableRow,
+  dropTable,
+  executeSqlQuery,
+  exportDatabaseSql,
+  getTableRows,
+  importDatabaseSql,
+  insertTableRow,
+  inspectDatabase,
+  listDatabases,
+  seedDefaultDatabaseIfEmpty,
+} from './server/databaseEngine.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
 async function bootstrap() {
   seedDefaultProjectsIfEmpty();
+  await seedDefaultDatabaseIfEmpty().catch(() => {});
 
   const app = express();
   app.use(express.json({ limit: '15mb' }));
@@ -499,6 +515,133 @@ async function bootstrap() {
       res.json(result);
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  // phpMyAdmin-style SQL Database Manager (SQLite 3)
+  app.get('/api/db', async (_req, res) => {
+    try {
+      const data = await listDatabases();
+      res.json(data);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/db', async (req, res) => {
+    try {
+      const { name } = req.body as { name?: string };
+      await createDatabase(String(name || '').trim());
+      res.status(201).json({ created: String(name || '').trim() });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.delete('/api/db/:name', (req, res) => {
+    try {
+      deleteDatabase(req.params.name);
+      res.json({ deleted: req.params.name });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.get('/api/db/:name', async (req, res) => {
+    try {
+      const info = await inspectDatabase(req.params.name);
+      res.json(info);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/db/:name/query', async (req, res) => {
+    try {
+      const { sql } = req.body as { sql?: string };
+      const result = await executeSqlQuery(req.params.name, String(sql || ''));
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/db/:name/tables', async (req, res) => {
+    try {
+      const { tableName, columns } = req.body as {
+        tableName?: string;
+        columns?: Array<{
+          name: string;
+          type: string;
+          primaryKey?: boolean;
+          autoIncrement?: boolean;
+          notNull?: boolean;
+        }>;
+      };
+      await createTableVisual(req.params.name, String(tableName || '').trim(), columns || []);
+      res.status(201).json({ created: String(tableName || '').trim() });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.delete('/api/db/:name/tables/:table', async (req, res) => {
+    try {
+      await dropTable(req.params.name, req.params.table);
+      res.json({ dropped: req.params.table });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.get('/api/db/:name/tables/:table/rows', async (req, res) => {
+    try {
+      const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+      const offset = Math.max(Number(req.query.offset) || 0, 0);
+      const data = await getTableRows(req.params.name, req.params.table, limit, offset);
+      res.json(data);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/db/:name/tables/:table/rows', async (req, res) => {
+    try {
+      const { values } = req.body as { values?: Record<string, string | number | null> };
+      const rowid = await insertTableRow(req.params.name, req.params.table, values || {});
+      res.status(201).json({ rowid });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.delete('/api/db/:name/tables/:table/rows/:rowid', async (req, res) => {
+    try {
+      await deleteTableRow(req.params.name, req.params.table, Number(req.params.rowid));
+      res.json({ deleted: true });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.get('/api/db/:name/export', async (req, res) => {
+    try {
+      const sql = await exportDatabaseSql(req.params.name);
+      res.setHeader('Content-Type', 'application/sql; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${req.params.name}.sql"`);
+      res.send(sql);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/db/:name/import', async (req, res) => {
+    try {
+      const { sql } = req.body as { sql?: string };
+      await importDatabaseSql(req.params.name, String(sql || ''));
+      res.json({ imported: true });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
     }
   });
 

@@ -1,4 +1,6 @@
 import type {
+  DbSummary,
+  DbTableInfo,
   ExecutionResult,
   FileEntry,
   LocalServerState,
@@ -6,6 +8,7 @@ import type {
   ProjectType,
   PythonPackageInfo,
   RuntimeStatusResponse,
+  SqlExecutionResponse,
 } from './types';
 
 async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
@@ -144,6 +147,80 @@ export const api = {
       method: 'POST',
     }),
   getPythonPackages: () => jsonRequest<PythonPackageInfo>('/api/packages/python'),
+  listDatabases: () =>
+    jsonRequest<{ databases: DbSummary[]; sqliteVersion: string }>('/api/db'),
+  createDatabase: (name: string) =>
+    jsonRequest<{ created: string }>('/api/db', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  deleteDatabase: (name: string) =>
+    jsonRequest<{ deleted: string }>(`/api/db/${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+    }),
+  inspectDatabase: (name: string) =>
+    jsonRequest<{ tables: DbTableInfo[]; sqliteVersion: string }>(
+      `/api/db/${encodeURIComponent(name)}`
+    ),
+  runSqlQuery: (name: string, sql: string) =>
+    jsonRequest<SqlExecutionResponse>(`/api/db/${encodeURIComponent(name)}/query`, {
+      method: 'POST',
+      body: JSON.stringify({ sql }),
+    }),
+  getTableRows: (name: string, table: string, limit = 100, offset = 0) =>
+    jsonRequest<{
+      columns: string[];
+      rows: Array<Array<string | number | null>>;
+      total: number;
+    }>(
+      `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows?limit=${limit}&offset=${offset}`
+    ),
+  insertTableRow: (
+    name: string,
+    table: string,
+    values: Record<string, string | number | null>
+  ) =>
+    jsonRequest<{ rowid: number }>(
+      `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ values }),
+      }
+    ),
+  deleteTableRow: (name: string, table: string, rowid: number) =>
+    jsonRequest<{ deleted: boolean }>(
+      `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(String(rowid))}`,
+      {
+        method: 'DELETE',
+      }
+    ),
+  createTable: (
+    name: string,
+    tableName: string,
+    columns: Array<{
+      name: string;
+      type: string;
+      primaryKey?: boolean;
+      autoIncrement?: boolean;
+      notNull?: boolean;
+    }>
+  ) =>
+    jsonRequest<{ created: string }>(`/api/db/${encodeURIComponent(name)}/tables`, {
+      method: 'POST',
+      body: JSON.stringify({ tableName, columns }),
+    }),
+  dropTable: (name: string, table: string) =>
+    jsonRequest<{ dropped: string }>(
+      `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}`,
+      {
+        method: 'DELETE',
+      }
+    ),
+  importSql: (name: string, sql: string) =>
+    jsonRequest<{ imported: boolean }>(`/api/db/${encodeURIComponent(name)}/import`, {
+      method: 'POST',
+      body: JSON.stringify({ sql }),
+    }),
 };
 
 export function formatBytes(bytes: number): string {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Bug,
   Code2,
+  Database,
   Eye,
   Folder,
   Home,
@@ -30,6 +31,7 @@ import { TerminalView } from './components/TerminalView';
 import { ServerManagerView } from './components/ServerManagerView';
 import { DebuggerView } from './components/DebuggerView';
 import { PackagesView } from './components/PackagesView';
+import { DatabaseManagerView } from './components/DatabaseManagerView';
 import { AndroidExportView } from './components/AndroidExportView';
 import { SettingsView } from './components/SettingsView';
 
@@ -66,6 +68,7 @@ const primaryNav: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
 const toolNav: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'preview', label: 'Preview', icon: Eye },
   { id: 'server', label: 'Local Server', icon: Server },
+  { id: 'database', label: 'phpMyAdmin', icon: Database },
   { id: 'debugger', label: 'Debugger', icon: Bug },
   { id: 'packages', label: 'Packages', icon: Package },
   { id: 'android', label: 'Android Project', icon: Smartphone },
@@ -312,6 +315,16 @@ export default function App() {
           </button>
           <button
             type="button"
+            onClick={() => setTab('database')}
+            title="phpMyAdmin SQL"
+            className={`p-2 rounded-xl cursor-pointer ${
+              tab === 'database' ? 'bg-[var(--cd-accent-soft)] text-[var(--cd-accent-ink)]' : 'text-[var(--cd-ink-muted)]'
+            }`}
+          >
+            <Database className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('debugger')}
             title="Debugger"
             className={`p-2 rounded-xl cursor-pointer ${
@@ -381,6 +394,9 @@ export default function App() {
             onOpenPreview={handleOpenPreview}
             onNotify={notify}
           />
+        )}
+        {tab === 'database' && (
+          <DatabaseManagerView isDark={isDark} onNotify={notify} />
         )}
         {tab === 'debugger' && (
           <DebuggerView entries={debugEntries} onClear={() => setDebugEntries([])} />

@@ -200,16 +200,26 @@ export function SettingsView({ settings, status, onChange }: SettingsViewProps) 
         </div>
       </section>
 
-      {/* About */}
-      <section className="rounded-3xl bg-[var(--cd-surface)] border border-[var(--cd-border)] p-6 space-y-2">
+      {/* About & Credits */}
+      <section className="rounded-3xl bg-[var(--cd-surface)] border border-[var(--cd-border)] p-6 space-y-3">
         <h2 className="text-base font-semibold text-[var(--cd-ink)]">About CODE DEV</h2>
         <p className="text-sm text-[var(--cd-ink-muted)] leading-relaxed">
           Your complete development environment, directly on Android. No mandatory accounts, no
           advertisements, no cloud compilers, and loopback-only local servers by default.
         </p>
+        <div className="pt-2 border-t border-[var(--cd-border)] text-sm space-y-1.5">
+          <div className="flex justify-between gap-4">
+            <span className="text-[var(--cd-ink-muted)]">Creator &amp; Brand Owner</span>
+            <span className="font-medium text-[var(--cd-ink)]">u30216997</span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <span className="text-[var(--cd-ink-muted)]">Core Engineering Contributor</span>
+            <span className="font-medium text-[var(--cd-ink)]">Code Dev Architecture Team</span>
+          </div>
+        </div>
         <p className="text-xs text-[var(--cd-ink-muted)] pt-1">
-          Open-source components: CodeMirror 6 (MIT) · @php-wasm/node (GPL-2.0+) · Chaquopy 17.2.0
-          (MIT) · Jetpack Compose &amp; Material 3 (Apache 2.0) · JSZip (MIT).
+          Open-source components: CodeMirror 6 (MIT) · SQLite 3 (Public Domain) · PHP WebAssembly
+          (GPL-2.0+) · Chaquopy 17.2.0 (MIT) · Jetpack Compose &amp; Material 3 (Apache 2.0) · JSZip (MIT).
         </p>
       </section>
     </div>

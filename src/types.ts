@@ -8,6 +8,7 @@ export type NavTab =
   | 'settings'
   | 'preview'
   | 'server'
+  | 'database'
   | 'debugger'
   | 'packages'
   | 'android';
@@ -137,4 +138,37 @@ export interface TerminalSession {
   cwd: string;
   entries: TerminalEntry[];
   history: string[];
+}
+
+export interface DbColumn {
+  cid: number;
+  name: string;
+  type: string;
+  notnull: number;
+  dflt_value: string | null;
+  pk: number;
+}
+
+export interface DbTableInfo {
+  name: string;
+  rowCount: number;
+  columns: DbColumn[];
+}
+
+export interface DbSummary {
+  name: string;
+  fileName: string;
+  sizeBytes: number;
+  tableCount: number;
+  modifiedAt: string;
+}
+
+export interface SqlExecutionResponse {
+  ok: boolean;
+  columns: string[];
+  rows: Array<Array<string | number | null>>;
+  rowCount: number;
+  message: string;
+  error?: string;
+  durationMs: number;
 }
