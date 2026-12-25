@@ -7,6 +7,83 @@ export interface AndroidSourceFile {
 
 export const ANDROID_PROJECT_FILES: AndroidSourceFile[] = [
   {
+    path: '.github/workflows/build-apk.yml',
+    language: 'yaml',
+    description: 'Builds the real Android APK on GitHub Actions and saves it directly inside apk/code-dev.apk (no tags required)',
+    content: `name: Build Android APK
+
+on:
+  push:
+    branches: [ "main" ]
+    paths-ignore:
+      - "apk/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.11 (for Chaquopy)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Save APK into apk/ folder
+        run: |
+          mkdir -p apk
+          APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          cp "$APK_FILE" apk/code-dev.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-dev-apk
+          path: apk/code-dev.apk
+          retention-days: 30
+
+      - name: Commit apk/code-dev.apk to main (no tag needed)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apk/code-dev.apk
+          git diff --cached --quiet || git commit -m "Update apk/code-dev.apk [skip ci]"
+          git push
+`,
+  },
+  {
+    path: 'apk/README.md',
+    language: 'markdown',
+    description: 'Direct View Raw download folder populated automatically by GitHub Actions',
+    content: `# CODE DEV — APK Downloads
+
+Once GitHub Actions finishes building on \`main\`, the real compiled APK will appear right here as:
+
+\`apk/code-dev.apk\`
+
+Click **code-dev.apk** → **View raw** to download directly with no tags or releases required.
+`,
+  },
+  {
     path: 'README.md',
     language: 'markdown',
     description: 'Build instructions, runtime architecture, and honest Android 14/15 execution notes',

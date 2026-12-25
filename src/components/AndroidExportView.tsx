@@ -40,7 +40,7 @@ export function AndroidExportView({ isDark, onNotify }: AndroidExportViewProps) 
     try {
       const zip = new JSZip();
       for (const file of ANDROID_PROJECT_FILES) {
-        zip.file(`CodeDev/${file.path}`, file.content);
+        zip.file(file.path, file.content);
       }
       const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
       const url = URL.createObjectURL(blob);
