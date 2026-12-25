@@ -107,6 +107,17 @@ android {
         }
     }
 
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -161,6 +172,36 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.5")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+}
+`,
+  },
+  {
+    path: 'app/proguard-rules.pro',
+    language: 'text',
+    description: 'R8 obfuscation and keep rules protecting app classes while preserving Chaquopy and JNI bridges',
+    content: `# CODE DEV Release Hardening Rules
+-repackageclasses 'c.d'
+-allowaccessmodification
+-dontwarn kotlin.**
+
+# Preserve Chaquopy Python runtime bridge
+-keep class com.chaquo.python.** { *; }
+
+# Preserve JNI native methods
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
+# Preserve Android entry points
+-keep class com.codedev.ide.MainActivity { *; }
+-keep class com.codedev.ide.CodeDevApplication { *; }
+-keep class com.codedev.ide.server.LocalServerService { *; }
+
+# Strip verbose debug logs from release APKs
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+    public static int v(...);
+    public static int i(...);
 }
 `,
   },

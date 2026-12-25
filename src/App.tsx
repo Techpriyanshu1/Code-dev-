@@ -198,16 +198,16 @@ export default function App() {
   return (
     <div className="h-screen w-screen flex flex-col md:flex-row bg-[var(--cd-canvas)] text-[var(--cd-ink)] overflow-hidden">
       {/* Desktop Sidebar Rail */}
-      <aside className="hidden md:flex w-60 shrink-0 flex-col bg-[var(--cd-surface)] border-r border-[var(--cd-border)] p-4 justify-between">
+      <aside className="hidden md:flex w-[248px] shrink-0 flex-col bg-[var(--cd-surface)] border-r border-[var(--cd-border)] px-4 py-5 justify-between">
         <div className="space-y-6">
           <button
             type="button"
             onClick={() => setTab('home')}
-            className="flex items-center gap-3 px-2 py-1 text-left cursor-pointer"
+            className="pixel-press flex items-center gap-3 px-2.5 py-1 text-left cursor-pointer"
           >
-            <CodeDevLogo className="w-8 h-8 shrink-0" />
-            <span className="text-base font-bold tracking-tight text-[var(--cd-ink)] whitespace-nowrap">
-              CODE DEV
+            <CodeDevLogo className="w-9 h-9 shrink-0" elevated />
+            <span className="text-[17px] font-bold tracking-tight text-[var(--cd-ink)] whitespace-nowrap">
+              Code Dev
             </span>
           </button>
 
@@ -220,13 +220,13 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`pixel-press w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-sm transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-[var(--cd-accent-soft)] text-[var(--cd-accent-ink)] font-semibold'
-                      : 'text-[var(--cd-ink-muted)] hover:bg-[var(--cd-surface-alt)] hover:text-[var(--cd-ink)]'
+                      : 'text-[var(--cd-ink-muted)] font-medium hover:bg-[var(--cd-surface-alt)] hover:text-[var(--cd-ink)]'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-[18px] h-[18px] shrink-0" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -234,7 +234,7 @@ export default function App() {
           </nav>
 
           <div className="pt-4 border-t border-[var(--cd-border)] space-y-1">
-            <p className="px-3.5 pb-1 text-xs font-medium text-[var(--cd-ink-muted)]">Tools</p>
+            <p className="px-4 pb-1.5 text-xs font-medium text-[var(--cd-ink-muted)]">Tools</p>
             {toolNav.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -247,14 +247,14 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`pixel-press w-full flex items-center justify-between gap-2 px-4 py-2 rounded-full text-sm transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-[var(--cd-accent-soft)] text-[var(--cd-accent-ink)] font-semibold'
-                      : 'text-[var(--cd-ink-muted)] hover:bg-[var(--cd-surface-alt)] hover:text-[var(--cd-ink)]'
+                      : 'text-[var(--cd-ink-muted)] font-medium hover:bg-[var(--cd-surface-alt)] hover:text-[var(--cd-ink)]'
                   }`}
                 >
                   <span className="flex items-center gap-3">
-                    <Icon className="w-4 h-4 shrink-0" />
+                    <Icon className="w-[17px] h-[17px] shrink-0" />
                     <span>{item.label}</span>
                   </span>
                   {errorCount > 0 && (
@@ -279,10 +279,10 @@ export default function App() {
       </aside>
 
       {/* Mobile Compact Top Bar */}
-      <header className="md:hidden h-13 shrink-0 flex items-center justify-between px-4 bg-[var(--cd-surface)] border-b border-[var(--cd-border)]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <CodeDevLogo className="w-7 h-7 shrink-0" />
-          <span className="text-sm font-bold tracking-tight truncate">{activeTitle}</span>
+      <header className="md:hidden h-14 shrink-0 flex items-center justify-between px-4 bg-[var(--cd-surface)]/95 backdrop-blur-md border-b border-[var(--cd-border)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <CodeDevLogo className="w-8 h-8 shrink-0" />
+          <span className="text-[15px] font-bold tracking-tight truncate">{activeTitle}</span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -390,7 +390,7 @@ export default function App() {
       {/* Mobile Material 3 Bottom Navigation Bar */}
       <nav
         aria-label="Primary navigation"
-        className="md:hidden h-16 shrink-0 grid grid-cols-5 items-center bg-[var(--cd-surface)] border-t border-[var(--cd-border)] px-1"
+        className="md:hidden h-[72px] shrink-0 grid grid-cols-5 items-center bg-[var(--cd-surface)]/95 backdrop-blur-md border-t border-[var(--cd-border)] px-1"
       >
         {primaryNav.map((item) => {
           const Icon = item.icon;
@@ -400,20 +400,20 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className="flex flex-col items-center justify-center gap-0.5 h-full cursor-pointer"
+              className="pixel-press flex flex-col items-center justify-center gap-1 h-full cursor-pointer"
             >
               <span
-                className={`px-4 py-1 rounded-full transition-colors ${
+                className={`px-5 py-1.5 rounded-full transition-colors ${
                   active
                     ? 'bg-[var(--cd-accent-soft)] text-[var(--cd-accent-ink)]'
                     : 'text-[var(--cd-ink-muted)]'
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-[19px] h-[19px]" />
               </span>
               <span
-                className={`text-[11px] font-medium whitespace-nowrap ${
-                  active ? 'text-[var(--cd-ink)] font-semibold' : 'text-[var(--cd-ink-muted)]'
+                className={`text-[11px] whitespace-nowrap ${
+                  active ? 'text-[var(--cd-ink)] font-semibold' : 'text-[var(--cd-ink-muted)] font-medium'
                 }`}
               >
                 {item.label}

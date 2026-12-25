@@ -7,31 +7,52 @@
 
   /* Default Pixel Cobalt dynamic accent */
   --cd-accent: #1b5cf0;
-  --cd-accent-hover: #164cc9;
-  --cd-accent-soft: #e8f0fe;
-  --cd-accent-ink: #113fa8;
+  --cd-accent-hover: #154cc7;
+  --cd-accent-soft: #e6eefc;
+  --cd-accent-ink: #0f3ca3;
 
-  /* Light neutral Pixel surfaces */
-  --cd-canvas: #f4f6fa;
+  /* Crisp, airy Pixel OS light surfaces */
+  --cd-canvas: #f6f8fc;
   --cd-surface: #ffffff;
-  --cd-surface-alt: #eef2f8;
-  --cd-border: #e1e6ef;
-  --cd-ink: #181c24;
-  --cd-ink-muted: #5a6372;
+  --cd-surface-alt: #edf1f8;
+  --cd-border: rgba(24, 28, 36, 0.075);
+  --cd-ink: #141820;
+  --cd-ink-muted: #5d6675;
+  --cd-shadow: 0 1px 2px rgba(20, 24, 32, 0.04), 0 8px 24px -12px rgba(20, 24, 32, 0.08);
 }
 
 .dark {
-  --cd-accent: #6c9bff;
-  --cd-accent-hover: #85adff;
-  --cd-accent-soft: #1a2842;
-  --cd-accent-ink: #b8ceff;
+  --cd-accent: #7aa6ff;
+  --cd-accent-hover: #94b8ff;
+  --cd-accent-soft: #1b2a44;
+  --cd-accent-ink: #c6d8ff;
 
-  --cd-canvas: #0e1117;
-  --cd-surface: #151a22;
-  --cd-surface-alt: #1d2430;
-  --cd-border: #27303f;
-  --cd-ink: #e8edf5;
-  --cd-ink-muted: #93a0b4;
+  --cd-canvas: #0c0f14;
+  --cd-surface: #141921;
+  --cd-surface-alt: #1c232f;
+  --cd-border: rgba(232, 237, 245, 0.08);
+  --cd-ink: #eef2f8;
+  --cd-ink-muted: #93a0b5;
+  --cd-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -16px rgba(0, 0, 0, 0.5);
+}
+
+.pixel-card {
+  background-color: var(--cd-surface);
+  border: 1px solid var(--cd-border);
+  box-shadow: var(--cd-shadow);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pixel-press {
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 160ms ease,
+              opacity 160ms ease;
+}
+
+.pixel-press:active {
+  transform: scale(0.97);
 }
 
 /* Material You Accent Presets */
