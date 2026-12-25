@@ -109,16 +109,64 @@ async function bootstrap() {
 
   app.post('/api/projects', (req, res) => {
     try {
-      const { name, type, description } = req.body as {
+      const { name, type, description, fileName, files, useTemplate } = req.body as {
         name?: string;
         type?: ProjectType;
         description?: string;
+        fileName?: string;
+        files?: Record<string, string>;
+        useTemplate?: boolean;
       };
-      const safeType: ProjectType =
+
+      const inferTypeFromFiles = (names: string[]): ProjectType => {
+        if (names.some((n) => n.toLowerCase().endsWith('.php'))) return 'php';
+        if (names.some((n) => n.toLowerCase().endsWith('.py'))) return 'python';
+        if (names.some((n) => n.toLowerCase().endsWith('.html') || n.toLowerCase().endsWith('.htm'))) return 'html';
+        return 'empty';
+      };
+
+      let customFiles: Record<string, string> | undefined;
+      let resolvedType: ProjectType =
         type === 'html' || type === 'php' || type === 'python' || type === 'empty'
           ? type
           : 'empty';
-      const meta = createProjectOnDisk(name || 'Untitled Project', safeType, description);
+      let projectName = (name || '').trim();
+
+      if (files && typeof files === 'object' && Object.keys(files).length > 0) {
+        // Pro Mode: custom editable file map
+        const cleaned: Record<string, string> = {};
+        for (const [k, v] of Object.entries(files)) {
+          const safeKey = k.trim().replace(/\\/g, '/').replace(/^\/+/, '');
+          if (!safeKey || safeKey.includes('..')) continue;
+          cleaned[safeKey] = typeof v === 'string' ? v : '';
+        }
+        if (Object.keys(cleaned).length === 0) {
+          return res.status(400).json({ error: 'Please provide at least one valid file name.' });
+        }
+        customFiles = cleaned;
+        resolvedType = type ? resolvedType : inferTypeFromFiles(Object.keys(cleaned));
+        if (!projectName) {
+          projectName = Object.keys(cleaned)[0].split('/').pop() || 'Untitled Project';
+        }
+      } else if (!useTemplate) {
+        // Standard Mode: ONLY the single requested file — no extra index.html, css, js, or README.md
+        const rawFile = (fileName || projectName || '').trim().replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!rawFile || rawFile.includes('..')) {
+          return res.status(400).json({ error: 'Please enter a valid file name.' });
+        }
+        customFiles = { [rawFile]: '' };
+        resolvedType = type ? resolvedType : inferTypeFromFiles([rawFile]);
+        if (!projectName) {
+          projectName = rawFile.split('/').pop() || rawFile;
+        }
+      }
+
+      const meta = createProjectOnDisk(
+        projectName || 'Untitled Project',
+        resolvedType,
+        description,
+        customFiles
+      );
       res.status(201).json({ project: meta });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : String(err) });

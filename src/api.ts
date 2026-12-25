@@ -26,10 +26,17 @@ async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   getStatus: () => jsonRequest<RuntimeStatusResponse>('/api/status'),
   getProjects: () => jsonRequest<{ projects: ProjectMeta[] }>('/api/projects'),
-  createProject: (name: string, type: ProjectType, description?: string) =>
+  createProject: (opts: {
+    name?: string;
+    type?: ProjectType;
+    description?: string;
+    fileName?: string;
+    files?: Record<string, string>;
+    useTemplate?: boolean;
+  }) =>
     jsonRequest<{ project: ProjectMeta }>('/api/projects', {
       method: 'POST',
-      body: JSON.stringify({ name, type, description }),
+      body: JSON.stringify(opts),
     }),
   updateProject: (id: string, patch: { name?: string; description?: string; lastOpenedFile?: string }) =>
     jsonRequest<{ project: ProjectMeta }>(`/api/projects/${encodeURIComponent(id)}`, {

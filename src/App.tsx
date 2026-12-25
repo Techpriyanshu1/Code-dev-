@@ -153,18 +153,23 @@ export default function App() {
   };
 
   const handleQuickCreate = async (type: ProjectType) => {
-    const labelMap: Record<ProjectType, string> = {
-      html: 'HTML App',
-      php: 'PHP Site',
-      python: 'Python Script',
-      empty: 'New Workspace',
+    const fileMap: Record<ProjectType, string> = {
+      html: 'app.html',
+      php: 'app.php',
+      python: 'main.py',
+      empty: 'untitled.txt',
     };
     try {
-      const { project } = await api.createProject(labelMap[type], type);
+      const targetFile = fileMap[type];
+      const { project } = await api.createProject({
+        name: targetFile,
+        type,
+        fileName: targetFile,
+      });
       await refreshAll();
       setActiveProjectId(project.id);
       setTab('editor');
-      notify(`Created "${project.name}"`);
+      notify(`Created "${project.entryFile}"`);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not create project');
     }

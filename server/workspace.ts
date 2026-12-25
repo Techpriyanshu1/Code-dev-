@@ -504,14 +504,16 @@ export function createProjectOnDisk(
   }
 
   const now = new Date().toISOString();
-  const entryFile =
-    type === 'html'
-      ? 'index.html'
-      : type === 'php'
-      ? 'index.php'
-      : type === 'python'
-      ? 'main.py'
-      : Object.keys(files)[0] || 'README.md';
+  const fileKeys = Object.keys(files);
+  const entryFile = customFiles
+    ? fileKeys[0] || 'untitled.txt'
+    : type === 'html'
+    ? 'index.html'
+    : type === 'php'
+    ? 'index.php'
+    : type === 'python'
+    ? 'main.py'
+    : fileKeys[0] || 'README.md';
 
   const meta: ProjectMeta = {
     id,
@@ -519,7 +521,9 @@ export function createProjectOnDisk(
     type,
     description:
       description ||
-      (type === 'html'
+      (customFiles && fileKeys.length === 1
+        ? `Single file workspace (${fileKeys[0]})`
+        : type === 'html'
         ? 'HTML, CSS, and JavaScript web project'
         : type === 'php'
         ? 'PHP 8.3 dynamic website & instant script'
