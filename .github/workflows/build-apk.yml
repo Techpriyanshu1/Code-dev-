@@ -17,6 +17,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify MainActivity uses Pixel OS WebView bridge
+        run: |
+          grep -q "CodeDevNativeBridge" app/src/main/java/com/codedev/ide/MainActivity.kt
+          test ! -f app/src/main/java/com/codedev/ide/ui/CodeDevApp.kt
+
       - name: Set up Node.js 22 (build exact Pixel OS UI)
         uses: actions/setup-node@v4
         with:
@@ -24,11 +29,14 @@ jobs:
 
       - name: Build Web UI into Android assets
         run: |
-          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --legacy-peer-deps
           npx vite build
           rm -rf app/src/main/assets/www
           mkdir -p app/src/main/assets/www
           cp -r dist/* app/src/main/assets/www/
+          test -f app/src/main/assets/www/index.html
+          test -d app/src/main/assets/www/assets
+          ls -la app/src/main/assets/www/ app/src/main/assets/www/assets/
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -61,6 +69,7 @@ jobs:
           APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           test -n "$APK_FILE"
           cp "$APK_FILE" apk/code-dev.apk
+          ls -lh apk/code-dev.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -73,6 +82,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
           git add apk/code-dev.apk
-          git diff --cached --quiet || git commit -m "Update apk/code-dev.apk [skip ci]"
+          git diff --cached --quiet || git commit -m "Update apk/code-dev.apk v2.0.0 [skip ci]"
           git push

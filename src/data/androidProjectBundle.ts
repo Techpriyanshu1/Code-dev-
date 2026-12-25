@@ -7,857 +7,123 @@ export interface AndroidSourceFile {
 
 export const ANDROID_PROJECT_FILES: AndroidSourceFile[] = [
   {
-    path: '.github/workflows/build-apk.yml',
-    language: 'yaml',
-    description: 'Builds the real Android APK on GitHub Actions and saves it directly inside apk/code-dev.apk (no tags required)',
-    content: `name: Build Android APK
-
-on:
-  push:
-    branches: [ "main" ]
-    paths-ignore:
-      - "apk/**"
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-jobs:
-  build-apk:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Python 3.11 (for Chaquopy)
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.10.2"
-
-      - name: Build APK
-        run: gradle assembleDebug --stacktrace
-
-      - name: Save APK into apk/ folder
-        run: |
-          mkdir -p apk
-          APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-          cp "$APK_FILE" apk/code-dev.apk
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: code-dev-apk
-          path: apk/code-dev.apk
-          retention-days: 30
-
-      - name: Commit apk/code-dev.apk to main (no tag needed)
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apk/code-dev.apk
-          git diff --cached --quiet || git commit -m "Update apk/code-dev.apk [skip ci]"
-          git push
-`,
+    "path": ".github/workflows/build-apk.yml",
+    "language": "yaml",
+    "description": "GitHub Actions workflow: builds the exact Pixel OS UI into Android assets and outputs apk/code-dev.apk",
+    "content": "name: Build Android APK\n\non:\n  push:\n    branches: [ \"main\" ]\n    paths-ignore:\n      - \"apk/**\"\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  build-apk:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Verify MainActivity uses Pixel OS WebView bridge\n        run: |\n          grep -q \"CodeDevNativeBridge\" app/src/main/java/com/codedev/ide/MainActivity.kt\n          test ! -f app/src/main/java/com/codedev/ide/ui/CodeDevApp.kt\n\n      - name: Set up Node.js 22 (build exact Pixel OS UI)\n        uses: actions/setup-node@v4\n        with:\n          node-version: \"22\"\n\n      - name: Build Web UI into Android assets\n        run: |\n          npm install --no-audit --no-fund --legacy-peer-deps\n          npx vite build\n          rm -rf app/src/main/assets/www\n          mkdir -p app/src/main/assets/www\n          cp -r dist/* app/src/main/assets/www/\n          test -f app/src/main/assets/www/index.html\n          test -d app/src/main/assets/www/assets\n          ls -la app/src/main/assets/www/ app/src/main/assets/www/assets/\n\n      - name: Set up JDK 17\n        uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: \"17\"\n\n      - name: Set up Python 3.11 (for Chaquopy)\n        uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"\n\n      - name: Accept Android SDK licenses\n        run: |\n          if [ -n \"$ANDROID_HOME\" ] && [ -x \"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager\" ]; then\n            yes | \"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager\" --licenses > /dev/null || true\n          fi\n\n      - name: Set up Gradle\n        uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: \"8.10.2\"\n\n      - name: Build Debug APK\n        run: gradle assembleDebug --no-daemon --stacktrace\n\n      - name: Save APK into apk/ folder\n        run: |\n          mkdir -p apk\n          APK_FILE=$(find app/build/outputs/apk/debug -name \"*.apk\" | head -n 1)\n          test -n \"$APK_FILE\"\n          cp \"$APK_FILE\" apk/code-dev.apk\n          ls -lh apk/code-dev.apk\n\n      - name: Upload APK Artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: code-dev-apk\n          path: apk/code-dev.apk\n          retention-days: 30\n\n      - name: Commit apk/code-dev.apk to main (no tag needed)\n        run: |\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n          git pull --rebase origin main || true\n          git add apk/code-dev.apk\n          git diff --cached --quiet || git commit -m \"Update apk/code-dev.apk v2.0.0 [skip ci]\"\n          git push\n"
   },
   {
-    path: 'apk/README.md',
-    language: 'markdown',
-    description: 'Direct View Raw download folder populated automatically by GitHub Actions',
-    content: `# CODE DEV — APK Downloads
-
-Once GitHub Actions finishes building on \`main\`, the real compiled APK will appear right here as:
-
-\`apk/code-dev.apk\`
-
-Click **code-dev.apk** → **View raw** to download directly with no tags or releases required.
-`,
+    "path": "apk/README.md",
+    "language": "markdown",
+    "description": "Direct View raw download instructions for apk/code-dev.apk",
+    "content": "# CODE DEV — APK Downloads\n\nOnce GitHub Actions completes a build on `main`, the compiled Android APK is saved directly inside this folder as:\n\n`apk/code-dev.apk`\n\nOpen `code-dev.apk` and click **View raw** to download directly—no tags or releases required.\n"
   },
   {
-    path: 'README.md',
-    language: 'markdown',
-    description: 'Build instructions, runtime architecture, and honest Android 14/15 execution notes',
-    content: `# CODE DEV — Native Android Studio Project
-
-Your complete development environment, directly on Android.
-
-## Architecture
-- **Language**: Kotlin 2.0.21
-- **UI**: Jetpack Compose with Material 3 & Dynamic Color (Material You)
-- **Architecture**: MVVM with Kotlin Coroutines & StateFlow
-- **SDK Targets**: \`minSdk = 26\`, \`compileSdk = 35\`, \`targetSdk = 35\` (Android 14 & 15)
-- **ABIs**: \`arm64-v8a\`, \`x86_64\`
-- **Code Editor**: Bundled offline CodeMirror 6 inside Android \`WebView\` (using \`WebViewAssetLoader\`)
-- **Python 3 Engine**: **Chaquopy 17.2.0** embedded directly in-app (offline, zero cloud execution)
-- **PHP Engine**: JNI adapter (\`PhpNativeEngine.kt\`) enforcing Android 14/15 W^X native library rules (\`libphp_embed.so\` in \`jniLibs/<abi>/\`, never executed from writable app storage)
-- **Localhost Server**: Loopback-only HTTP server (\`127.0.0.1\`) inside a Kotlin Foreground Service (\`LocalServerService.kt\`) with port-conflict fallback and request logging
-- **Workspace Terminal**: Native Kotlin command interpreter operating directly on the app's private workspace (\`filesDir/projects/<id>\`)
-
-## Important Android 14/15 Runtime Notes
-1. **W^X Execution Policy (API 29–35)**: Android blocks executing arbitrary binaries placed in writable app storage (\`getFilesDir()\`). All native runtimes MUST ship as signed shared libraries inside \`jniLibs/<abi>/\` with \`useLegacyPackaging = true\` where required.
-2. **Python via Chaquopy 17.2.0**: Works fully offline out of the box once Gradle syncs Chaquopy from Maven Central.
-3. **PHP Native Library**: Compile \`libphp_embed.so\` against Android NDK r27 (targeting \`arm64-v8a\` and \`x86_64\`) and place it under \`app/src/main/jniLibs/<abi>/\`. The JNI bridge (\`app/src/main/cpp/php_bridge.c\`) exposes \`executeScript()\` and \`handleHttpRequest()\` to \`PhpNativeEngine.kt\`.
-
-## Opening in Android Studio
-1. Extract \`code-dev-android-studio.zip\`.
-2. Open the extracted folder in **Android Studio Ladybug / Meerkat** or newer.
-3. Ensure JDK 17 and Android SDK 35 + NDK r27 are installed.
-4. Sync Gradle and run on an \`arm64-v8a\` device or \`x86_64\` emulator (API 26–35).
-`,
+    "path": "settings.gradle.kts",
+    "language": "kotlin",
+    "description": "Gradle repositories and :app module registration",
+    "content": "pluginManagement {\n    repositories {\n        google()\n        mavenCentral()\n        gradlePluginPortal()\n    }\n}\n\ndependencyResolutionManagement {\n    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n    repositories {\n        google()\n        mavenCentral()\n    }\n}\n\nrootProject.name = \"CodeDev\"\ninclude(\":app\")\n"
   },
   {
-    path: 'settings.gradle.kts',
-    language: 'kotlin',
-    description: 'Gradle plugin management and repositories',
-    content: `pluginManagement {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-
-rootProject.name = "CodeDev"
-include(":app")
-`,
+    "path": "build.gradle.kts",
+    "language": "kotlin",
+    "description": "Root Android Gradle plugin, Kotlin 2.0.21, and Chaquopy 17.2.0 config",
+    "content": "plugins {\n    id(\"com.android.application\") version \"8.7.3\" apply false\n    id(\"org.jetbrains.kotlin.android\") version \"2.0.21\" apply false\n    id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.0.21\" apply false\n    id(\"com.chaquo.python\") version \"17.2.0\" apply false\n}\n"
   },
   {
-    path: 'build.gradle.kts',
-    language: 'kotlin',
-    description: 'Root build configuration with AGP, Kotlin, Compose compiler, and Chaquopy 17.2.0',
-    content: `plugins {
-    id("com.android.application") version "8.7.3" apply false
-    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
-    id("com.chaquo.python") version "17.2.0" apply false
-}
-`,
+    "path": "gradle.properties",
+    "language": "properties",
+    "description": "Gradle JVM and AndroidX configuration",
+    "content": "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\nkotlin.code.style=official\n"
   },
   {
-    path: 'app/build.gradle.kts',
-    language: 'kotlin',
-    description: 'App module config with minSdk 26, targetSdk 35, ABIs, Material 3, Chaquopy, and CMake JNI',
-    content: `plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("com.chaquo.python")
-}
-
-android {
-    namespace = "com.codedev.ide"
-    compileSdk = 35
-
-    defaultConfig {
-        applicationId = "com.codedev.ide"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
-
-        ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
-        }
-
-        externalNativeBuild {
-            cmake {
-                arguments += "-DANDROID_STL=c++_shared"
-            }
-        }
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-        }
-    }
-
-    buildFeatures {
-        compose = true
-        buildConfig = true
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-}
-
-chaquopy {
-    defaultConfig {
-        version = "3.11"
-        pip {
-            // Add verified pure-Python wheels here for offline bundling
-            // install("requests")
-        }
-    }
-}
-
-dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.webkit:webkit:1.12.1")
-
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.navigation:navigation-compose:2.8.5")
-
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-}
-`,
+    "path": "app/build.gradle.kts",
+    "language": "kotlin",
+    "description": "App module config (API 26–35, v2.0.0, WebKit AssetLoader, Chaquopy Python 3.11)",
+    "content": "plugins {\n    id(\"com.android.application\")\n    id(\"org.jetbrains.kotlin.android\")\n    id(\"org.jetbrains.kotlin.plugin.compose\")\n    id(\"com.chaquo.python\")\n}\n\nandroid {\n    namespace = \"com.codedev.ide\"\n    compileSdk = 35\n\n    defaultConfig {\n        applicationId = \"com.codedev.ide\"\n        minSdk = 26\n        targetSdk = 35\n        versionCode = 2\n        versionName = \"2.0.0\"\n\n        ndk {\n            abiFilters += listOf(\"arm64-v8a\", \"x86_64\")\n        }\n    }\n\n    buildTypes {\n        release {\n            isMinifyEnabled = true\n            isShrinkResources = true\n            proguardFiles(\n                getDefaultProguardFile(\"proguard-android-optimize.txt\"),\n                \"proguard-rules.pro\"\n            )\n        }\n    }\n\n    buildFeatures {\n        compose = true\n        buildConfig = true\n    }\n\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n\n    kotlinOptions {\n        jvmTarget = \"17\"\n    }\n}\n\nchaquopy {\n    defaultConfig {\n        version = \"3.11\"\n    }\n}\n\ndependencies {\n    implementation(\"androidx.core:core-ktx:1.15.0\")\n    implementation(\"androidx.lifecycle:lifecycle-runtime-ktx:2.8.7\")\n    implementation(\"androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7\")\n    implementation(\"androidx.activity:activity-compose:1.9.3\")\n    implementation(\"androidx.webkit:webkit:1.12.1\")\n\n    implementation(platform(\"androidx.compose:compose-bom:2024.12.01\"))\n    implementation(\"androidx.compose.ui:ui\")\n    implementation(\"androidx.compose.ui:ui-graphics\")\n    implementation(\"androidx.compose.ui:ui-tooling-preview\")\n    implementation(\"androidx.compose.material3:material3\")\n    implementation(\"androidx.compose.material:material-icons-extended\")\n\n    implementation(\"org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0\")\n}\n"
   },
   {
-    path: 'app/proguard-rules.pro',
-    language: 'text',
-    description: 'R8 obfuscation and keep rules protecting app classes while preserving Chaquopy and JNI bridges',
-    content: `# CODE DEV Release Hardening Rules
--repackageclasses 'c.d'
--allowaccessmodification
--dontwarn kotlin.**
-
-# Preserve Chaquopy Python runtime bridge
--keep class com.chaquo.python.** { *; }
-
-# Preserve JNI native methods
--keepclasseswithmembernames class * {
-    native <methods>;
-}
-
-# Preserve Android entry points
--keep class com.codedev.ide.MainActivity { *; }
--keep class com.codedev.ide.CodeDevApplication { *; }
--keep class com.codedev.ide.server.LocalServerService { *; }
-
-# Strip verbose debug logs from release APKs
--assumenosideeffects class android.util.Log {
-    public static int d(...);
-    public static int v(...);
-    public static int i(...);
-}
-`,
+    "path": "app/proguard-rules.pro",
+    "language": "properties",
+    "description": "R8 shrinking rules preserving CodeDevNativeBridge and @JavascriptInterface methods",
+    "content": "-repackageclasses 'c.d'\n-allowaccessmodification\n-dontwarn kotlin.**\n\n-keep class com.chaquo.python.** { *; }\n-keepclasseswithmembernames class * {\n    native <methods>;\n}\n-keep class com.codedev.ide.MainActivity { *; }\n-keep class com.codedev.ide.CodeDevApplication { *; }\n-keep class com.codedev.ide.server.LocalServerService { *; }\n-keep class com.codedev.ide.bridge.CodeDevNativeBridge { *; }\n-keepclassmembers class * {\n    @android.webkit.JavascriptInterface <methods>;\n}\n\n-assumenosideeffects class android.util.Log {\n    public static int d(...);\n    public static int v(...);\n    public static int i(...);\n}\n"
   },
   {
-    path: 'app/src/main/AndroidManifest.xml',
-    language: 'xml',
-    description: 'Permissions, loopback network security config, MainActivity, and LocalServerService',
-    content: `<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <!-- Optional: only needed for loopback preview sockets / user-initiated package downloads -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-    <application
-        android:name=".CodeDevApplication"
-        android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:label="CODE DEV"
-        android:roundIcon="@mipmap/ic_launcher_round"
-        android:supportsRtl="true"
-        android:networkSecurityConfig="@xml/network_security_config"
-        android:theme="@style/Theme.CodeDev">
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|keyboardHidden|keyboard">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <service
-            android:name=".server.LocalServerService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local loopback HTTP development server (127.0.0.1)" />
-        </service>
-    </application>
-</manifest>
-`,
+    "path": "app/src/main/AndroidManifest.xml",
+    "language": "xml",
+    "description": "Android manifest with loopback network security config and LocalServerService",
+    "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n\n    <uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_SPECIAL_USE\" />\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n\n    <application\n        android:name=\".CodeDevApplication\"\n        android:allowBackup=\"true\"\n        android:icon=\"@mipmap/ic_launcher\"\n        android:roundIcon=\"@mipmap/ic_launcher_round\"\n        android:label=\"CODE DEV\"\n        android:supportsRtl=\"true\"\n        android:networkSecurityConfig=\"@xml/network_security_config\"\n        android:theme=\"@style/Theme.CodeDev\">\n\n        <activity\n            android:name=\".MainActivity\"\n            android:exported=\"true\"\n            android:windowSoftInputMode=\"adjustResize\"\n            android:configChanges=\"orientation|screenSize|keyboardHidden|keyboard\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n\n        <service\n            android:name=\".server.LocalServerService\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"specialUse\">\n            <property\n                android:name=\"android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE\"\n                android:value=\"Local loopback HTTP development server (127.0.0.1)\" />\n        </service>\n    </application>\n</manifest>\n"
   },
   {
-    path: 'app/src/main/res/xml/network_security_config.xml',
-    language: 'xml',
-    description: 'Permit cleartext HTTP strictly for 127.0.0.1 loopback development previews',
-    content: `<?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-    </domain-config>
-</network-security-config>
-`,
+    "path": "app/src/main/res/xml/network_security_config.xml",
+    "language": "xml",
+    "description": "Allows cleartext HTTP strictly on 127.0.0.1 and localhost",
+    "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<network-security-config>\n    <base-config cleartextTrafficPermitted=\"false\" />\n    <domain-config cleartextTrafficPermitted=\"true\">\n        <domain includeSubdomains=\"false\">127.0.0.1</domain>\n        <domain includeSubdomains=\"false\">localhost</domain>\n    </domain-config>\n</network-security-config>\n"
   },
   {
-    path: 'app/src/main/java/com/codedev/ide/CodeDevApplication.kt',
-    language: 'kotlin',
-    description: 'Application class initializing Chaquopy Python runtime safely on startup',
-    content: `package com.codedev.ide
-
-import android.app.Application
-import com.chaquo.python.Python
-import com.chaquo.python.android.AndroidPlatform
-
-class CodeDevApplication : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        if (!Python.isStarted()) {
-            Python.start(AndroidPlatform(this))
-        }
-    }
-}
-`,
+    "path": "app/src/main/res/values/styles.xml",
+    "language": "xml",
+    "description": "Edge-to-edge Material NoActionBar theme",
+    "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"Theme.CodeDev\" parent=\"android:Theme.Material.Light.NoActionBar\" />\n</resources>\n"
   },
   {
-    path: 'app/src/main/java/com/codedev/ide/MainActivity.kt',
-    language: 'kotlin',
-    description: 'Edge-to-edge Material 3 entry point hosting the 5-tab Pixel OS navigation scaffold',
-    content: `package com.codedev.ide
-
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
-import com.codedev.ide.ui.CodeDevApp
-import com.codedev.ide.ui.theme.CodeDevTheme
-
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            CodeDevTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    CodeDevApp()
-                }
-            }
-        }
-    }
-}
-`,
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "language": "xml",
+    "description": "Adaptive launcher icon config",
+    "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <background android:drawable=\"@drawable/ic_launcher_background\" />\n    <foreground android:drawable=\"@drawable/ic_launcher_foreground\" />\n</adaptive-icon>\n"
   },
   {
-    path: 'app/src/main/java/com/codedev/ide/ui/theme/CodeDevTheme.kt',
-    language: 'kotlin',
-    description: 'Material You dynamic color theme with light and dark Pixel OS palettes',
-    content: `package com.codedev.ide.ui.theme
-
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF1B5CF0),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8F0FE),
-    onPrimaryContainer = Color(0xFF113FA8),
-    background = Color(0xFFF4F6FA),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFEEF2F8),
-    onBackground = Color(0xFF181C24),
-    onSurface = Color(0xFF181C24),
-    onSurfaceVariant = Color(0xFF5A6372)
-)
-
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF6C9BFF),
-    onPrimary = Color(0xFF0A1E4D),
-    primaryContainer = Color(0xFF1A2842),
-    onPrimaryContainer = Color(0xFFB8CEFF),
-    background = Color(0xFF0E1117),
-    surface = Color(0xFF151A22),
-    surfaceVariant = Color(0xFF1D2430),
-    onBackground = Color(0xFFE8EDF5),
-    onSurface = Color(0xFFE8EDF5),
-    onSurfaceVariant = Color(0xFF93A0B4)
-)
-
-@Composable
-fun CodeDevTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content
-    )
-}
-`,
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+    "language": "xml",
+    "description": "Round adaptive launcher icon config",
+    "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <background android:drawable=\"@drawable/ic_launcher_background\" />\n    <foreground android:drawable=\"@drawable/ic_launcher_foreground\" />\n</adaptive-icon>\n"
   },
   {
-    path: 'app/src/main/java/com/codedev/ide/runtime/PythonEngine.kt',
-    language: 'kotlin',
-    description: 'Real on-device Python 3 execution using Chaquopy with stdout/stderr capture and working directory isolation',
-    content: `package com.codedev.ide.runtime
-
-import com.chaquo.python.Python
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-
-data class ExecutionResult(
-    val stdout: String,
-    val stderr: String,
-    val exitCode: Int,
-    val durationMs: Long,
-    val timedOut: Boolean = false
-)
-
-class PythonEngine {
-    suspend fun executeFile(
-        projectDir: File,
-        scriptFile: File,
-        args: List<String> = emptyList(),
-        timeoutMs: Long = 10_000L
-    ): ExecutionResult = withContext(Dispatchers.IO) {
-        val start = System.currentTimeMillis()
-        val result = withTimeoutOrNull(timeoutMs) {
-            try {
-                val py = Python.getInstance()
-                val runner = py.getModule("codedev_runner")
-                val output = runner.callAttr(
-                    "run_file",
-                    projectDir.absolutePath,
-                    scriptFile.absolutePath,
-                    args.toTypedArray()
-                ).asList()
-                ExecutionResult(
-                    stdout = output[0].toString(),
-                    stderr = output[1].toString(),
-                    exitCode = output[2].toInt(),
-                    durationMs = System.currentTimeMillis() - start
-                )
-            } catch (e: Exception) {
-                ExecutionResult(
-                    stdout = "",
-                    stderr = e.stackTraceToString(),
-                    exitCode = 1,
-                    durationMs = System.currentTimeMillis() - start
-                )
-            }
-        }
-        result ?: ExecutionResult(
-            stdout = "",
-            stderr = "Execution timed out after \${timeoutMs / 1000}s.",
-            exitCode = 124,
-            durationMs = System.currentTimeMillis() - start,
-            timedOut = true
-        )
-    }
-}
-`,
+    "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+    "language": "xml",
+    "description": "Cobalt icon background drawable",
+    "content": "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\"\n    android:height=\"108dp\"\n    android:viewportWidth=\"108\"\n    android:viewportHeight=\"108\">\n    <path\n        android:fillColor=\"#1B5CF0\"\n        android:pathData=\"M0,0h108v108h-108z\" />\n</vector>\n"
   },
   {
-    path: 'app/src/main/python/codedev_runner.py',
-    language: 'python',
-    description: 'Chaquopy helper capturing stdout, stderr, local imports, and tracebacks',
-    content: `import contextlib
-import io
-import os
-import runpy
-import sys
-import traceback
-
-
-def run_file(project_dir: str, script_path: str, args=None):
-    stdout_buf = io.StringIO()
-    stderr_buf = io.StringIO()
-    exit_code = 0
-
-    prev_cwd = os.getcwd()
-    prev_argv = sys.argv[:]
-    added_path = False
-
-    try:
-        os.chdir(project_dir)
-        if project_dir not in sys.path:
-            sys.path.insert(0, project_dir)
-            added_path = True
-        sys.argv = [script_path] + (list(args) if args else [])
-        with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-            runpy.run_path(script_path, run_name="__main__")
-    except SystemExit as exc:
-        exit_code = int(exc.code) if isinstance(exc.code, int) else 0
-    except Exception:
-        exit_code = 1
-        stderr_buf.write(traceback.format_exc())
-    finally:
-        os.chdir(prev_cwd)
-        sys.argv = prev_argv
-        if added_path and project_dir in sys.path:
-            sys.path.remove(project_dir)
-
-    return [stdout_buf.getvalue(), stderr_buf.getvalue(), exit_code]
-`,
+    "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+    "language": "xml",
+    "description": "CODE DEV adaptive icon foreground",
+    "content": "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\"\n    android:height=\"108dp\"\n    android:viewportWidth=\"108\"\n    android:viewportHeight=\"108\">\n    <path\n        android:fillColor=\"#00000000\"\n        android:pathData=\"M43,40 L29,54 L43,68\"\n        android:strokeWidth=\"6.5\"\n        android:strokeColor=\"#FFFFFF\"\n        android:strokeLineCap=\"round\"\n        android:strokeLineJoin=\"round\" />\n    <path\n        android:fillColor=\"#00000000\"\n        android:pathData=\"M65,40 L79,54 L65,68\"\n        android:strokeWidth=\"6.5\"\n        android:strokeColor=\"#FFFFFF\"\n        android:strokeLineCap=\"round\"\n        android:strokeLineJoin=\"round\" />\n    <path\n        android:fillColor=\"#FFFFFF\"\n        android:pathData=\"M48,60 h12 a2.5,2.5 0 0,1 0,5 h-12 a2.5,2.5 0 0,1 0,-5 z\" />\n</vector>\n"
   },
   {
-    path: 'app/src/main/java/com/codedev/ide/runtime/PhpNativeEngine.kt',
-    language: 'kotlin',
-    description: 'Embedded PHP JNI engine supporting Instant CLI mode and HTTP request handling',
-    content: `package com.codedev.ide.runtime
-
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
-
-/**
- * Interfaces with libcodedev_php.so packaged in jniLibs/<abi>/.
- * Satisfies Android 14/15 W^X rules (never executes binaries from writable filesDir).
- */
-class PhpNativeEngine {
-    val isNativeLibraryLoaded: Boolean
-
-    init {
-        isNativeLibraryLoaded = try {
-            System.loadLibrary("codedev_php")
-            true
-        } catch (_: UnsatisfiedLinkError) {
-            false
-        }
-    }
-
-    private external fun nativeExecuteFile(workingDir: String, scriptPath: String): Array<String>
-    private external fun nativeHandleHttp(
-        documentRoot: String,
-        scriptPath: String,
-        method: String,
-        queryString: String,
-        headersJson: String,
-        bodyBytes: ByteArray
-    ): Array<String>
-
-    suspend fun runInstant(projectDir: File, scriptFile: File): ExecutionResult =
-        withContext(Dispatchers.IO) {
-            val start = System.currentTimeMillis()
-            if (!isNativeLibraryLoaded) {
-                return@withContext ExecutionResult(
-                    stdout = "",
-                    stderr = "libcodedev_php.so is not bundled for this ABI. Build libphp_embed.so with NDK r27 and place it in jniLibs/<abi>/.",
-                    exitCode = 127,
-                    durationMs = System.currentTimeMillis() - start
-                )
-            }
-            val result = nativeExecuteFile(projectDir.absolutePath, scriptFile.absolutePath)
-            ExecutionResult(
-                stdout = result.getOrElse(0) { "" },
-                stderr = result.getOrElse(1) { "" },
-                exitCode = result.getOrElse(2) { "1" }.toIntOrNull() ?: 1,
-                durationMs = System.currentTimeMillis() - start
-            )
-        }
-}
-`,
+    "path": "app/src/main/java/com/codedev/ide/CodeDevApplication.kt",
+    "language": "kotlin",
+    "description": "Initializes Chaquopy Python 3.11 on app startup",
+    "content": "package com.codedev.ide\n\nimport android.app.Application\nimport com.chaquo.python.Python\nimport com.chaquo.python.android.AndroidPlatform\n\nclass CodeDevApplication : Application() {\n    override fun onCreate() {\n        super.onCreate()\n        if (!Python.isStarted()) {\n            Python.start(AndroidPlatform(this))\n        }\n    }\n}\n"
   },
   {
-    path: 'app/src/main/cpp/CMakeLists.txt',
-    language: 'cmake',
-    description: 'CMake configuration for compiling the JNI PHP bridge library',
-    content: `cmake_minimum_required(VERSION 3.22.1)
-project("codedev_php")
-
-add_library(
-    codedev_php
-    SHARED
-    php_bridge.c
-)
-
-find_library(log-lib log)
-
-target_link_libraries(
-    codedev_php
-    \${log-lib}
-)
-`,
+    "path": "app/src/main/java/com/codedev/ide/MainActivity.kt",
+    "language": "kotlin",
+    "description": "Loads the exact bundled Pixel OS UI via WebViewAssetLoader with CodeDevNative bridge",
+    "content": "package com.codedev.ide\n\nimport android.annotation.SuppressLint\nimport android.content.res.Configuration\nimport android.os.Bundle\nimport android.view.ViewGroup\nimport android.webkit.WebChromeClient\nimport android.webkit.WebResourceRequest\nimport android.webkit.WebResourceResponse\nimport android.webkit.WebSettings\nimport android.webkit.WebView\nimport android.webkit.WebViewClient\nimport androidx.activity.ComponentActivity\nimport androidx.activity.OnBackPressedCallback\nimport androidx.activity.enableEdgeToEdge\nimport androidx.core.view.ViewCompat\nimport androidx.core.view.WindowCompat\nimport androidx.core.view.WindowInsetsCompat\nimport androidx.webkit.WebViewAssetLoader\nimport com.codedev.ide.bridge.CodeDevNativeBridge\nimport java.io.IOException\nimport java.util.Locale\n\nclass MainActivity : ComponentActivity() {\n\n    private lateinit var webView: WebView\n    private lateinit var nativeBridge: CodeDevNativeBridge\n\n    @SuppressLint(\"SetJavaScriptEnabled\")\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        enableEdgeToEdge()\n\n        val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES\n        WindowCompat.getInsetsController(window, window.decorView).apply {\n            isAppearanceLightStatusBars = !isDark\n            isAppearanceLightNavigationBars = !isDark\n        }\n\n        val assetLoader = WebViewAssetLoader.Builder()\n            .setDomain(\"appassets.androidplatform.net\")\n            .addPathHandler(\"/\") { path -> serveWwwAsset(path) }\n            .build()\n\n        webView = WebView(this).apply {\n            layoutParams = ViewGroup.LayoutParams(\n                ViewGroup.LayoutParams.MATCH_PARENT,\n                ViewGroup.LayoutParams.MATCH_PARENT\n            )\n            settings.apply {\n                javaScriptEnabled = true\n                domStorageEnabled = true\n                allowFileAccess = false\n                allowContentAccess = false\n                mediaPlaybackRequiresUserGesture = false\n                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE\n                setSupportZoom(false)\n                builtInZoomControls = false\n                displayZoomControls = false\n            }\n\n            webChromeClient = WebChromeClient()\n            webViewClient = object : WebViewClient() {\n                override fun shouldInterceptRequest(\n                    view: WebView,\n                    request: WebResourceRequest\n                ): WebResourceResponse? {\n                    return assetLoader.shouldInterceptRequest(request.url)\n                }\n\n                override fun shouldOverrideUrlLoading(\n                    view: WebView,\n                    request: WebResourceRequest\n                ): Boolean {\n                    val url = request.url\n                    val host = url.host?.lowercase(Locale.US) ?: \"\"\n                    val scheme = url.scheme?.lowercase(Locale.US) ?: \"\"\n                    val allowed = scheme in setOf(\"about\", \"data\", \"blob\") ||\n                        host == \"appassets.androidplatform.net\" ||\n                        host == \"127.0.0.1\" ||\n                        host == \"localhost\"\n                    return !allowed\n                }\n            }\n\n            nativeBridge = CodeDevNativeBridge(this@MainActivity)\n            addJavascriptInterface(nativeBridge, \"CodeDevNative\")\n        }\n\n        if (BuildConfig.DEBUG) {\n            WebView.setWebContentsDebuggingEnabled(true)\n        }\n\n        ViewCompat.setOnApplyWindowInsetsListener(webView) { v, insets ->\n            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())\n            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)\n            insets\n        }\n\n        setContentView(webView)\n\n        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {\n            override fun handleOnBackPressed() {\n                if (webView.canGoBack()) {\n                    webView.goBack()\n                } else {\n                    isEnabled = false\n                    onBackPressedDispatcher.onBackPressed()\n                }\n            }\n        })\n\n        webView.loadUrl(\"https://appassets.androidplatform.net/index.html\")\n    }\n\n    private fun serveWwwAsset(rawPath: String): WebResourceResponse? {\n        val clean = rawPath.trimStart('/')\n        val candidate = if (clean.isEmpty() || clean == \"/\") \"index.html\" else clean\n        val assetPath = \"www/$candidate\"\n        return try {\n            val stream = assets.open(assetPath)\n            WebResourceResponse(mimeTypeForAsset(candidate), \"UTF-8\", stream)\n        } catch (_: IOException) {\n            // SPA fallback for client routes without file extensions\n            if (!candidate.contains('.')) {\n                try {\n                    val indexStream = assets.open(\"www/index.html\")\n                    WebResourceResponse(\"text/html\", \"UTF-8\", indexStream)\n                } catch (_: IOException) {\n                    null\n                }\n            } else {\n                null\n            }\n        }\n    }\n\n    private fun mimeTypeForAsset(path: String): String {\n        return when (path.substringAfterLast('.', \"\").lowercase(Locale.US)) {\n            \"html\", \"htm\" -> \"text/html\"\n            \"js\", \"mjs\" -> \"application/javascript\"\n            \"css\" -> \"text/css\"\n            \"json\" -> \"application/json\"\n            \"svg\" -> \"image/svg+xml\"\n            \"png\" -> \"image/png\"\n            \"jpg\", \"jpeg\" -> \"image/jpeg\"\n            \"webp\" -> \"image/webp\"\n            \"gif\" -> \"image/gif\"\n            \"ico\" -> \"image/x-icon\"\n            \"woff2\" -> \"font/woff2\"\n            \"woff\" -> \"font/woff\"\n            \"ttf\" -> \"font/ttf\"\n            \"wasm\" -> \"application/wasm\"\n            else -> \"application/octet-stream\"\n        }\n    }\n\n    override fun onDestroy() {\n        if (::nativeBridge.isInitialized) {\n            nativeBridge.dispose()\n        }\n        if (::webView.isInitialized) {\n            webView.removeJavascriptInterface(\"CodeDevNative\")\n            webView.destroy()\n        }\n        super.onDestroy()\n    }\n}\n"
   },
   {
-    path: 'app/src/main/cpp/php_bridge.c',
-    language: 'c',
-    description: 'JNI entry points linking Kotlin PhpNativeEngine to embedded libphp_embed.so when supplied',
-    content: `#include <jni.h>
-#include <string.h>
-#include <android/log.h>
-
-#define LOG_TAG "CodeDevPhpBridge"
-
-/*
- * To enable on-device PHP execution:
- * 1. Cross-compile php-src with --enable-embed=shared for arm64-v8a / x86_64 using Android NDK r27.
- * 2. Place libphp.so in app/src/main/jniLibs/<abi>/ and link it in CMakeLists.txt.
- * 3. Initialize php_embed_init() with captured ub_write / log_message callbacks.
- */
-JNIEXPORT jobjectArray JNICALL
-Java_com_codedev_ide_runtime_PhpNativeEngine_nativeExecuteFile(
-    JNIEnv *env,
-    jobject thiz,
-    jstring working_dir,
-    jstring script_path
-) {
-    jclass stringClass = (*env)->FindClass(env, "java/lang/String");
-    jobjectArray out = (*env)->NewObjectArray(env, 3, stringClass, NULL);
-
-    (*env)->SetObjectArrayElement(env, out, 0, (*env)->NewStringUTF(env, ""));
-    (*env)->SetObjectArrayElement(
-        env, out, 1,
-        (*env)->NewStringUTF(env, "PHP embed SAPI library (libphp.so) is not yet linked into this NDK build.")
-    );
-    (*env)->SetObjectArrayElement(env, out, 2, (*env)->NewStringUTF(env, "127"));
-    return out;
-}
-
-JNIEXPORT jobjectArray JNICALL
-Java_com_codedev_ide_runtime_PhpNativeEngine_nativeHandleHttp(
-    JNIEnv *env,
-    jobject thiz,
-    jstring document_root,
-    jstring script_path,
-    jstring method,
-    jstring query_string,
-    jstring headers_json,
-    jbyteArray body_bytes
-) {
-    jclass stringClass = (*env)->FindClass(env, "java/lang/String");
-    jobjectArray out = (*env)->NewObjectArray(env, 3, stringClass, NULL);
-    (*env)->SetObjectArrayElement(env, out, 0, (*env)->NewStringUTF(env, "503"));
-    (*env)->SetObjectArrayElement(env, out, 1, (*env)->NewStringUTF(env, "text/plain"));
-    (*env)->SetObjectArrayElement(env, out, 2, (*env)->NewStringUTF(env, "libphp.so not linked"));
-    return out;
-}
-`,
+    "path": "app/src/main/java/com/codedev/ide/bridge/CodeDevNativeBridge.kt",
+    "language": "kotlin",
+    "description": "Full Kotlin @JavascriptInterface bridge (Chaquopy Python, SQLite 3, terminal, files, loopback server, HTML preview)",
+    "content": "package com.codedev.ide.bridge\n\nimport android.content.ContentValues\nimport android.content.Context\nimport android.database.sqlite.SQLiteDatabase\nimport android.os.Build\nimport android.webkit.JavascriptInterface\nimport com.chaquo.python.Python\nimport com.codedev.ide.runtime.PythonEngine\nimport kotlinx.coroutines.runBlocking\nimport org.json.JSONArray\nimport org.json.JSONObject\nimport java.io.BufferedReader\nimport java.io.File\nimport java.io.InputStreamReader\nimport java.net.InetAddress\nimport java.net.ServerSocket\nimport java.net.Socket\nimport java.net.URLDecoder\nimport java.text.SimpleDateFormat\nimport java.util.Date\nimport java.util.Locale\nimport java.util.TimeZone\nimport java.util.UUID\nimport java.util.concurrent.CopyOnWriteArrayList\nimport java.util.concurrent.atomic.AtomicBoolean\nimport java.util.concurrent.atomic.AtomicInteger\n\nclass CodeDevNativeBridge(private val context: Context) {\n\n    private val projectsRoot: File = File(context.filesDir, \"projects\").apply { mkdirs() }\n    private val databasesRoot: File = File(context.filesDir, \"databases\").apply { mkdirs() }\n    private val metaFile: File = File(context.filesDir, \"projects_meta.json\")\n    private val pythonEngine = PythonEngine()\n\n    private val serverRunning = AtomicBoolean(false)\n    private var serverSocket: ServerSocket? = null\n    private var serverThread: Thread? = null\n    private var serverProjectId: String? = null\n    private var serverProjectName: String? = null\n    private var serverPort: Int = 8080\n    private var serverStartedAt: String? = null\n    private val serverRequestCount = AtomicInteger(0)\n    private val serverErrorCount = AtomicInteger(0)\n    private val serverLogs = CopyOnWriteArrayList<JSONObject>()\n    private var serverLastError: String? = null\n\n    private val isoFormat: SimpleDateFormat\n        get() = SimpleDateFormat(\"yyyy-MM-dd'T'HH:mm:ss.SSS'Z'\", Locale.US).apply {\n            timeZone = TimeZone.getTimeZone(\"UTC\")\n        }\n\n    private fun nowIso(): String = isoFormat.format(Date())\n\n    init {\n        ensureSeededWorkspace()\n        ensureSeededDatabase()\n    }\n\n    @JavascriptInterface\n    fun invoke(action: String, payloadJson: String): String {\n        return try {\n            val payload = if (payloadJson.isBlank()) JSONObject() else JSONObject(payloadJson)\n            val data: Any? = when (action) {\n                \"status\" -> getStatus()\n                \"listProjects\" -> JSONObject().put(\"projects\", listProjectsArray())\n                \"createProject\" -> createProject(payload)\n                \"updateProject\" -> updateProject(payload)\n                \"duplicateProject\" -> duplicateProject(payload)\n                \"deleteProject\" -> deleteProject(payload)\n                \"importProject\" -> importProject(payload)\n                \"listFiles\" -> listFiles(payload)\n                \"readFile\" -> readFile(payload)\n                \"saveFile\" -> saveFile(payload)\n                \"createFolder\" -> createFolder(payload)\n                \"renamePath\" -> renamePath(payload)\n                \"deletePath\" -> deletePath(payload)\n                \"searchProject\" -> searchProject(payload)\n                \"runPython\" -> runPython(payload)\n                \"runPhp\" -> runPhp(payload)\n                \"execTerminal\" -> execTerminal(payload)\n                \"serverStatus\" -> getServerState()\n                \"startServer\" -> startServer(payload)\n                \"stopServer\" -> stopServer()\n                \"restartServer\" -> restartServer(payload)\n                \"clearServerLogs\" -> {\n                    serverLogs.clear()\n                    JSONObject().put(\"cleared\", true)\n                }\n                \"pythonPackages\" -> getPythonPackages()\n                \"listDatabases\" -> listDatabases()\n                \"createDatabase\" -> createDatabase(payload)\n                \"deleteDatabase\" -> deleteDatabase(payload)\n                \"inspectDatabase\" -> inspectDatabase(payload)\n                \"runSqlQuery\" -> runSqlQuery(payload)\n                \"getTableRows\" -> getTableRows(payload)\n                \"insertTableRow\" -> insertTableRow(payload)\n                \"deleteTableRow\" -> deleteTableRow(payload)\n                \"createTable\" -> createTable(payload)\n                \"dropTable\" -> dropTable(payload)\n                \"importSql\" -> importSql(payload)\n                \"exportDatabaseSql\" -> exportDatabaseSql(payload)\n                \"exportProjectFiles\" -> exportProjectFiles(payload)\n                \"buildPreviewHtml\" -> buildPreviewHtml(payload)\n                else -> return errorJson(\"Unknown native action: $action\")\n            }\n            JSONObject().put(\"ok\", true).put(\"data\", data).toString()\n        } catch (e: Throwable) {\n            errorJson(e.message ?: e.javaClass.simpleName)\n        }\n    }\n\n    fun dispose() {\n        stopServer()\n    }\n\n    private fun errorJson(message: String): String =\n        JSONObject().put(\"ok\", false).put(\"error\", message).toString()\n\n    // -------------------------------------------------------------------------\n    // Seeding\n    // -------------------------------------------------------------------------\n\n    private fun ensureSeededWorkspace() {\n        val projects = loadProjectsMeta()\n        if (projects.length() > 0) return\n\n        val webId = \"pixel-web-demo\"\n        writeProjectSeed(\n            id = webId,\n            name = \"Pixel Web Demo\",\n            type = \"html\",\n            description = \"Responsive Pixel OS landing demo with HTML, CSS & JS\",\n            entryFile = \"index.html\",\n            files = mapOf(\n                \"index.html\" to \"\"\"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Pixel Web Demo</title>\n  <link rel=\"stylesheet\" href=\"style.css\" />\n</head>\n<body>\n  <main class=\"card\">\n    <span class=\"badge\">CODE DEV · Offline</span>\n    <h1>Hello from Android</h1>\n    <p>Edit <code>index.html</code>, <code>style.css</code>, or <code>app.js</code> right on your phone.</p>\n    <button id=\"tapBtn\">Tap counter: <span id=\"count\">0</span></button>\n  </main>\n  <script src=\"app.js\"></script>\n</body>\n</html>\"\"\",\n                \"style.css\" to \"\"\":root {\n  color-scheme: light dark;\n  font-family: system-ui, -apple-system, sans-serif;\n}\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n  background: #f4f6fb;\n  color: #111827;\n  padding: 24px;\n}\n.card {\n  max-width: 420px;\n  width: 100%;\n  background: #ffffff;\n  border-radius: 28px;\n  padding: 28px;\n  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.08);\n}\n.badge {\n  display: inline-block;\n  font-size: 12px;\n  font-weight: 700;\n  color: #2563eb;\n  background: #eff6ff;\n  padding: 6px 12px;\n  border-radius: 999px;\n}\nh1 { margin: 16px 0 8px; font-size: 28px; }\np { color: #4b5563; line-height: 1.5; }\nbutton {\n  margin-top: 16px;\n  border: none;\n  background: #2563eb;\n  color: #fff;\n  font-weight: 600;\n  font-size: 15px;\n  padding: 12px 20px;\n  border-radius: 16px;\n  cursor: pointer;\n}\"\"\",\n                \"app.js\" to \"\"\"let count = 0;\nconst btn = document.getElementById('tapBtn');\nconst label = document.getElementById('count');\nbtn?.addEventListener('click', () => {\n  count += 1;\n  label.textContent = String(count);\n  console.log('Button tapped:', count);\n});\"\"\"\n            )\n        )\n\n        val pyId = \"python-starter\"\n        writeProjectSeed(\n            id = pyId,\n            name = \"Python Starter\",\n            type = \"python\",\n            description = \"On-device Python 3.11 script via Chaquopy\",\n            entryFile = \"main.py\",\n            files = mapOf(\n                \"main.py\" to \"\"\"import sys\nimport platform\n\nprint(\"CODE DEV Python Runtime\")\nprint(\"Version:\", sys.version.split()[0])\nprint(\"Platform:\", platform.platform())\n\nsquares = [n * n for n in range(1, 8)]\nprint(\"Squares:\", squares)\n\"\"\"\n            )\n        )\n\n        val phpId = \"php-local-site\"\n        writeProjectSeed(\n            id = phpId,\n            name = \"PHP Local Site\",\n            type = \"php\",\n            description = \"PHP starter template (requires native libphp.so for on-device execution)\",\n            entryFile = \"index.php\",\n            files = mapOf(\n                \"index.php\" to \"\"\"<?php\n$greeting = \"Hello from CODE DEV PHP\";\necho \"<h1>{$greeting}</h1>\\n\";\necho \"<p>Add libphp.so to jniLibs/<abi>/ to execute PHP directly on Android.</p>\\n\";\n\"\"\"\n            )\n        )\n    }\n\n    private fun writeProjectSeed(\n        id: String,\n        name: String,\n        type: String,\n        description: String,\n        entryFile: String,\n        files: Map<String, String>\n    ) {\n        val dir = File(projectsRoot, id)\n        dir.mkdirs()\n        for ((relPath, content) in files) {\n            val target = resolveProjectFile(dir, relPath)\n            target.parentFile?.mkdirs()\n            target.writeText(content)\n        }\n        val ts = nowIso()\n        val list = loadProjectsMeta()\n        list.put(\n            JSONObject()\n                .put(\"id\", id)\n                .put(\"name\", name)\n                .put(\"type\", type)\n                .put(\"description\", description)\n                .put(\"createdAt\", ts)\n                .put(\"updatedAt\", ts)\n                .put(\"entryFile\", entryFile)\n                .put(\"lastOpenedFile\", entryFile)\n        )\n        saveProjectsMeta(list)\n    }\n\n    private fun ensureSeededDatabase() {\n        val dbFile = File(databasesRoot, \"codedev_demo.sqlite\")\n        if (dbFile.exists()) return\n        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->\n            db.execSQL(\n                \"\"\"CREATE TABLE IF NOT EXISTS users (\n                    id INTEGER PRIMARY KEY AUTOINCREMENT,\n                    name TEXT NOT NULL,\n                    email TEXT NOT NULL,\n                    role TEXT DEFAULT 'developer'\n                )\"\"\"\n            )\n            db.execSQL(\n                \"\"\"CREATE TABLE IF NOT EXISTS notes (\n                    id INTEGER PRIMARY KEY AUTOINCREMENT,\n                    title TEXT NOT NULL,\n                    content TEXT,\n                    created_at TEXT DEFAULT CURRENT_TIMESTAMP\n                )\"\"\"\n            )\n            db.execSQL(\"INSERT INTO users (name, email, role) VALUES ('Aarav Mehta', 'aarav@codedev.local', 'owner')\")\n            db.execSQL(\"INSERT INTO users (name, email, role) VALUES ('Maya Lin', 'maya@codedev.local', 'maintainer')\")\n            db.execSQL(\"INSERT INTO notes (title, content) VALUES ('Welcome to SQLite Manager', 'Manage local Android SQLite databases offline right inside CODE DEV.')\")\n            db.execSQL(\"INSERT INTO notes (title, content) VALUES ('Quick Tip', 'Use the SQL tab to run CREATE, SELECT, INSERT, UPDATE, and DELETE queries.')\")\n        }\n    }\n\n    // -------------------------------------------------------------------------\n    // Status\n    // -------------------------------------------------------------------------\n\n    private fun getPythonVersionString(): Pair<Boolean, String> {\n        return try {\n            val py = Python.getInstance()\n            val sys = py.getModule(\"sys\")\n            val ver = sys.get(\"version\")?.toString()?.substringBefore(\" \") ?: \"3.11\"\n            true to ver\n        } catch (_: Throwable) {\n            false to \"Unavailable\"\n        }\n    }\n\n    private fun getStatus(): JSONObject {\n        val (pyAvail, pyVer) = getPythonVersionString()\n        val projects = listProjectsArray()\n        var totalBytes = 0L\n        for (i in 0 until projects.length()) {\n            totalBytes += projects.getJSONObject(i).optLong(\"sizeBytes\", 0L)\n        }\n        return JSONObject()\n            .put(\n                \"python\",\n                JSONObject()\n                    .put(\"available\", pyAvail)\n                    .put(\"version\", pyVer)\n                    .put(\"engine\", \"Chaquopy Python (On-Device)\")\n            )\n            .put(\n                \"php\",\n                JSONObject()\n                    .put(\"available\", false)\n                    .put(\"version\", \"Not bundled\")\n                    .put(\"engine\", \"Requires native libphp.so in jniLibs\")\n            )\n            .put(\n                \"terminal\",\n                JSONObject()\n                    .put(\"available\", true)\n                    .put(\"mode\", \"Workspace shell (Android sandbox)\")\n            )\n            .put(\"server\", getServerState())\n            .put(\n                \"storage\",\n                JSONObject()\n                    .put(\"workspacePath\", \"filesDir/projects\")\n                    .put(\"usedBytes\", totalBytes)\n                    .put(\"projectCount\", projects.length())\n            )\n    }\n\n    // -------------------------------------------------------------------------\n    // Projects & Files\n    // -------------------------------------------------------------------------\n\n    private fun loadProjectsMeta(): JSONArray {\n        return if (metaFile.exists()) {\n            try {\n                JSONArray(metaFile.readText())\n            } catch (_: Throwable) {\n                JSONArray()\n            }\n        } else {\n            JSONArray()\n        }\n    }\n\n    private fun saveProjectsMeta(arr: JSONArray) {\n        metaFile.writeText(arr.toString(2))\n    }\n\n    private fun safeProjectId(raw: String): String {\n        val clean = raw.trim().replace(Regex(\"[^A-Za-z0-9_-]\"), \"\")\n        require(clean.isNotEmpty()) { \"Invalid project ID\" }\n        return clean\n    }\n\n    private fun getProjectDir(projectId: String): File {\n        val clean = safeProjectId(projectId)\n        val dir = File(projectsRoot, clean).canonicalFile\n        val rootPath = projectsRoot.canonicalPath + File.separator\n        require(dir.path.startsWith(rootPath)) { \"Project path escapes workspace\" }\n        return dir\n    }\n\n    private fun resolveProjectFile(projectDir: File, rawRelPath: String): File {\n        val normalized = rawRelPath.replace(\"\\\\\", \"/\").trim().trimStart('/')\n        require(normalized.isNotEmpty() && !normalized.contains(\"\\u0000\")) { \"Invalid file path\" }\n        val rootCanon = projectDir.canonicalPath\n        val target = File(projectDir, normalized).canonicalFile\n        require(target.path == rootCanon || target.path.startsWith(rootCanon + File.separator)) {\n            \"Path traversal blocked\"\n        }\n        return target\n    }\n\n    private fun directorySize(dir: File): Long {\n        if (!dir.exists()) return 0L\n        var sum = 0L\n        dir.walkTopDown().forEach { if (it.isFile) sum += it.length() }\n        return sum\n    }\n\n    private fun listProjectsArray(): JSONArray {\n        val raw = loadProjectsMeta()\n        val out = JSONArray()\n        for (i in 0 until raw.length()) {\n            val obj = JSONObject(raw.getJSONObject(i).toString())\n            val id = obj.optString(\"id\")\n            val dir = File(projectsRoot, id)\n            if (dir.exists()) {\n                obj.put(\"sizeBytes\", directorySize(dir))\n                out.put(obj)\n            }\n        }\n        return out\n    }\n\n    private fun findProjectMeta(id: String): JSONObject? {\n        val clean = safeProjectId(id)\n        val arr = loadProjectsMeta()\n        for (i in 0 until arr.length()) {\n            val obj = arr.getJSONObject(i)\n            if (obj.optString(\"id\") == clean) return obj\n        }\n        return null\n    }\n\n    private fun inferTypeFromFile(fileName: String): String {\n        return when (fileName.substringAfterLast('.', \"\").lowercase(Locale.US)) {\n            \"py\" -> \"python\"\n            \"php\" -> \"php\"\n            \"html\", \"htm\", \"css\", \"js\" -> \"html\"\n            else -> \"empty\"\n        }\n    }\n\n    private fun defaultStarterForFile(fileName: String): String {\n        return when (fileName.substringAfterLast('.', \"\").lowercase(Locale.US)) {\n            \"html\", \"htm\" -> \"\"\"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>${fileName}</title>\n</head>\n<body>\n  <h1>Hello from ${fileName}</h1>\n</body>\n</html>\n\"\"\"\n            \"css\" -> \"body {\\n  font-family: system-ui, sans-serif;\\n  margin: 0;\\n  padding: 24px;\\n}\\n\"\n            \"js\" -> \"console.log('Hello from ${fileName}');\\n\"\n            \"py\" -> \"print('Hello from ${fileName}')\\n\"\n            \"php\" -> \"<?php\\necho 'Hello from ${fileName}';\\n\"\n            \"json\" -> \"{\\n  \\\"name\\\": \\\"project\\\"\\n}\\n\"\n            \"sql\" -> \"SELECT 1 AS ok;\\n\"\n            else -> \"\"\n        }\n    }\n\n    private fun createProject(payload: JSONObject): JSONObject {\n        val singleFile = payload.optString(\"fileName\").trim()\n        val customFilesObj = payload.optJSONObject(\"files\")\n        val useTemplate = payload.optBoolean(\"useTemplate\", false)\n\n        val rawName = payload.optString(\"name\").trim()\n        val projectName = when {\n            rawName.isNotEmpty() -> rawName\n            singleFile.isNotEmpty() -> singleFile.substringBeforeLast('.').ifBlank { singleFile }\n            else -> \"New Project\"\n        }\n        val slug = projectName.lowercase(Locale.US)\n            .replace(Regex(\"[^a-z0-9]+\"), \"-\")\n            .trim('-')\n            .ifBlank { \"project\" }\n        val id = \"$slug-${UUID.randomUUID().toString().take(6)}\"\n        val dir = getProjectDir(id)\n        dir.mkdirs()\n\n        val filesMap = linkedMapOf<String, String>()\n        var detectedType = payload.optString(\"type\").ifBlank { \"\" }\n\n        if (customFilesObj != null && customFilesObj.length() > 0) {\n            val keys = customFilesObj.keys()\n            while (keys.hasNext()) {\n                val k = keys.next()\n                filesMap[k] = customFilesObj.optString(k, \"\")\n            }\n            if (detectedType.isBlank()) {\n                detectedType = inferTypeFromFile(filesMap.keys.first())\n            }\n        } else if (singleFile.isNotEmpty()) {\n            // Simple mode: ONLY the requested single file!\n            filesMap[singleFile] = defaultStarterForFile(singleFile)\n            if (detectedType.isBlank()) {\n                detectedType = inferTypeFromFile(singleFile)\n            }\n        } else if (useTemplate) {\n            when (detectedType) {\n                \"python\" -> {\n                    filesMap[\"main.py\"] = \"print('Hello from $projectName')\\n\"\n                    filesMap[\"utils.py\"] = \"def greet(name: str) -> str:\\n    return f'Hello, {name}!'\\n\"\n                }\n                \"php\" -> {\n                    filesMap[\"index.php\"] = \"<?php\\necho '<h1>$projectName</h1>';\\n\"\n                    filesMap[\"style.css\"] = \"body { font-family: system-ui, sans-serif; padding: 24px; }\\n\"\n                }\n                \"html\" -> {\n                    filesMap[\"index.html\"] = defaultStarterForFile(\"index.html\")\n                    filesMap[\"style.css\"] = defaultStarterForFile(\"style.css\")\n                    filesMap[\"app.js\"] = defaultStarterForFile(\"app.js\")\n                }\n                else -> filesMap[\"notes.txt\"] = \"\"\n            }\n        } else {\n            val fallback = when (detectedType) {\n                \"python\" -> \"main.py\"\n                \"php\" -> \"index.php\"\n                \"html\" -> \"index.html\"\n                else -> \"main.txt\"\n            }\n            filesMap[fallback] = defaultStarterForFile(fallback)\n        }\n\n        if (detectedType.isBlank()) detectedType = \"empty\"\n\n        for ((relPath, content) in filesMap) {\n            val target = resolveProjectFile(dir, relPath)\n            target.parentFile?.mkdirs()\n            target.writeText(content)\n        }\n\n        val entryFile = filesMap.keys.first()\n        val ts = nowIso()\n        val meta = JSONObject()\n            .put(\"id\", id)\n            .put(\"name\", projectName)\n            .put(\"type\", detectedType)\n            .put(\"description\", payload.optString(\"description\", \"\"))\n            .put(\"createdAt\", ts)\n            .put(\"updatedAt\", ts)\n            .put(\"entryFile\", entryFile)\n            .put(\"lastOpenedFile\", entryFile)\n            .put(\"sizeBytes\", directorySize(dir))\n\n        val list = loadProjectsMeta()\n        list.put(meta)\n        saveProjectsMeta(list)\n\n        return JSONObject().put(\"project\", meta)\n    }\n\n    private fun updateProject(payload: JSONObject): JSONObject {\n        val id = safeProjectId(payload.getString(\"id\"))\n        val list = loadProjectsMeta()\n        for (i in 0 until list.length()) {\n            val obj = list.getJSONObject(i)\n            if (obj.optString(\"id\") == id) {\n                if (payload.has(\"name\")) obj.put(\"name\", payload.optString(\"name\"))\n                if (payload.has(\"description\")) obj.put(\"description\", payload.optString(\"description\"))\n                if (payload.has(\"lastOpenedFile\")) obj.put(\"lastOpenedFile\", payload.optString(\"lastOpenedFile\"))\n                obj.put(\"updatedAt\", nowIso())\n                saveProjectsMeta(list)\n                val out = JSONObject(obj.toString())\n                out.put(\"sizeBytes\", directorySize(getProjectDir(id)))\n                return JSONObject().put(\"project\", out)\n            }\n        }\n        error(\"Project not found: $id\")\n    }\n\n    private fun duplicateProject(payload: JSONObject): JSONObject {\n        val sourceId = safeProjectId(payload.getString(\"id\"))\n        val sourceMeta = findProjectMeta(sourceId) ?: error(\"Project not found: $sourceId\")\n        val sourceDir = getProjectDir(sourceId)\n        val newId = \"$sourceId-copy-${UUID.randomUUID().toString().take(4)}\"\n        val newDir = getProjectDir(newId)\n        sourceDir.copyRecursively(newDir, overwrite = true)\n\n        val ts = nowIso()\n        val newMeta = JSONObject(sourceMeta.toString())\n            .put(\"id\", newId)\n            .put(\"name\", sourceMeta.optString(\"name\") + \" Copy\")\n            .put(\"createdAt\", ts)\n            .put(\"updatedAt\", ts)\n            .put(\"sizeBytes\", directorySize(newDir))\n\n        val list = loadProjectsMeta()\n        list.put(newMeta)\n        saveProjectsMeta(list)\n        return JSONObject().put(\"project\", newMeta)\n    }\n\n    private fun deleteProject(payload: JSONObject): JSONObject {\n        val id = safeProjectId(payload.getString(\"id\"))\n        if (serverProjectId == id && serverRunning.get()) {\n            stopServer()\n        }\n        val dir = getProjectDir(id)\n        if (dir.exists()) dir.deleteRecursively()\n        val list = loadProjectsMeta()\n        val next = JSONArray()\n        for (i in 0 until list.length()) {\n            val obj = list.getJSONObject(i)\n            if (obj.optString(\"id\") != id) next.put(obj)\n        }\n        saveProjectsMeta(next)\n        return JSONObject().put(\"deleted\", id)\n    }\n\n    private fun importProject(payload: JSONObject): JSONObject {\n        val name = payload.optString(\"name\", \"Imported Project\").ifBlank { \"Imported Project\" }\n        val filesObj = payload.optJSONObject(\"files\") ?: JSONObject()\n        val createPayload = JSONObject()\n            .put(\"name\", name)\n            .put(\"files\", filesObj)\n        if (payload.has(\"type\") && !payload.isNull(\"type\")) {\n            createPayload.put(\"type\", payload.optString(\"type\"))\n        }\n        return createProject(createPayload)\n    }\n\n    private fun touchProjectUpdated(projectId: String) {\n        val clean = safeProjectId(projectId)\n        val list = loadProjectsMeta()\n        for (i in 0 until list.length()) {\n            val obj = list.getJSONObject(i)\n            if (obj.optString(\"id\") == clean) {\n                obj.put(\"updatedAt\", nowIso())\n                saveProjectsMeta(list)\n                break\n            }\n        }\n    }\n\n    private fun listFiles(payload: JSONObject): JSONObject {\n        val dir = getProjectDir(payload.getString(\"projectId\"))\n        require(dir.exists()) { \"Project directory not found\" }\n        val entries = JSONArray()\n        val rootPath = dir.canonicalPath + File.separator\n        dir.walkTopDown()\n            .filter { it.canonicalPath != dir.canonicalPath }\n            .sortedWith(compareBy({ !it.isDirectory }, { it.relativeTo(dir).path.lowercase(Locale.US) }))\n            .forEach { file ->\n                if (file.canonicalPath.startsWith(rootPath)) {\n                    val rel = file.relativeTo(dir).path.replace(File.separatorChar, '/')\n                    entries.put(\n                        JSONObject()\n                            .put(\"path\", rel)\n                            .put(\"name\", file.name)\n                            .put(\"isDirectory\", file.isDirectory)\n                            .put(\"size\", if (file.isFile) file.length() else 0L)\n                            .put(\"modifiedAt\", isoFormat.format(Date(file.lastModified())))\n                    )\n                }\n            }\n        return JSONObject().put(\"files\", entries)\n    }\n\n    private fun readFile(payload: JSONObject): JSONObject {\n        val dir = getProjectDir(payload.getString(\"projectId\"))\n        val rel = payload.getString(\"path\")\n        val target = resolveProjectFile(dir, rel)\n        require(target.exists() && target.isFile) { \"File not found: $rel\" }\n        return JSONObject()\n            .put(\"path\", rel.replace(\"\\\\\", \"/\").trimStart('/'))\n            .put(\"content\", target.readText())\n            .put(\"size\", target.length())\n            .put(\"modifiedAt\", isoFormat.format(Date(target.lastModified())))\n    }\n\n    private fun saveFile(payload: JSONObject): JSONObject {\n        val projectId = payload.getString(\"projectId\")\n        val dir = getProjectDir(projectId)\n        val rel = payload.getString(\"path\")\n        val content = payload.optString(\"content\", \"\")\n        val target = resolveProjectFile(dir, rel)\n        target.parentFile?.mkdirs()\n        target.writeText(content)\n        touchProjectUpdated(projectId)\n        return JSONObject()\n            .put(\"saved\", true)\n            .put(\"path\", rel.replace(\"\\\\\", \"/\").trimStart('/'))\n            .put(\"size\", target.length())\n    }\n\n    private fun createFolder(payload: JSONObject): JSONObject {\n        val projectId = payload.getString(\"projectId\")\n        val dir = getProjectDir(projectId)\n        val rel = payload.getString(\"path\")\n        val target = resolveProjectFile(dir, rel)\n        target.mkdirs()\n        touchProjectUpdated(projectId)\n        return JSONObject().put(\"created\", rel.replace(\"\\\\\", \"/\").trimStart('/'))\n    }\n\n    private fun renamePath(payload: JSONObject): JSONObject {\n        val projectId = payload.getString(\"projectId\")\n        val dir = getProjectDir(projectId)\n        val oldRel = payload.getString(\"oldPath\")\n        val newRel = payload.getString(\"newPath\")\n        val oldFile = resolveProjectFile(dir, oldRel)\n        val newFile = resolveProjectFile(dir, newRel)\n        require(oldFile.exists()) { \"Source path not found\" }\n        newFile.parentFile?.mkdirs()\n        check(oldFile.renameTo(newFile)) { \"Failed to rename path\" }\n        touchProjectUpdated(projectId)\n        return JSONObject()\n            .put(\"oldPath\", oldRel)\n            .put(\"newPath\", newRel)\n    }\n\n    private fun deletePath(payload: JSONObject): JSONObject {\n        val projectId = payload.getString(\"projectId\")\n        val dir = getProjectDir(projectId)\n        val rel = payload.getString(\"path\")\n        val target = resolveProjectFile(dir, rel)\n        require(target.canonicalPath != dir.canonicalPath) { \"Cannot delete project root\" }\n        if (target.exists()) {\n            if (target.isDirectory) target.deleteRecursively() else target.delete()\n        }\n        touchProjectUpdated(projectId)\n        return JSONObject().put(\"deleted\", rel)\n    }\n\n    private fun searchProject(payload: JSONObject): JSONObject {\n        val dir = getProjectDir(payload.getString(\"projectId\"))\n        val query = payload.optString(\"q\", \"\").trim()\n        val matches = JSONArray()\n        if (query.isEmpty()) return JSONObject().put(\"matches\", matches)\n\n        val lower = query.lowercase(Locale.US)\n        dir.walkTopDown().filter { it.isFile && it.length() < 512_000L }.forEach { file ->\n            if (matches.length() >= 200) return@forEach\n            val rel = file.relativeTo(dir).path.replace(File.separatorChar, '/')\n            try {\n                file.readLines().forEachIndexed { idx, line ->\n                    if (matches.length() < 200 && line.lowercase(Locale.US).contains(lower)) {\n                        matches.put(\n                            JSONObject()\n                                .put(\"file\", rel)\n                                .put(\"line\", idx + 1)\n                                .put(\"text\", line.trim().take(240))\n                        )\n                    }\n                }\n            } catch (_: Throwable) {\n                // Skip unreadable binary files\n            }\n        }\n        return JSONObject().put(\"matches\", matches)\n    }\n\n    private fun exportProjectFiles(payload: JSONObject): JSONObject {\n        val dir = getProjectDir(payload.getString(\"projectId\"))\n        require(dir.exists()) { \"Project not found\" }\n        val files = JSONObject()\n        dir.walkTopDown().filter { it.isFile && it.length() <= 2_000_000L }.forEach { file ->\n            val rel = file.relativeTo(dir).path.replace(File.separatorChar, '/')\n            files.put(rel, file.readText())\n        }\n        return JSONObject().put(\"files\", files)\n    }\n\n    // -------------------------------------------------------------------------\n    // Python & PHP Execution\n    // -------------------------------------------------------------------------\n\n    private fun runPython(payload: JSONObject): JSONObject {\n        val projectId = payload.getString(\"projectId\")\n        val dir = getProjectDir(projectId)\n        val timeoutMs = payload.optLong(\"timeoutMs\", 10_000L).coerceIn(1_000L, 60_000L)\n        val argsArr = payload.optJSONArray(\"args\")\n        val args = mutableListOf<String>()\n        if (argsArr != null) {\n            for (i in 0 until argsArr.length()) args.add(argsArr.optString(i))\n        }\n\n        val scriptFile: File\n        var isTemp = false\n        val code = payload.optString(\"code\", \"\")\n        val filePath = payload.optString(\"filePath\", \"\")\n\n        if (code.isNotEmpty() && payload.has(\"code\")) {\n            scriptFile = File(dir, \".codedev_run_${UUID.randomUUID().toString().take(6)}.py\")\n            scriptFile.writeText(code)\n            isTemp = true\n        } else {\n            val targetRel = if (filePath.isNotEmpty()) filePath else \"main.py\"\n            scriptFile = resolveProjectFile(dir, targetRel)\n            require(scriptFile.exists()) { \"Python file not found: $targetRel\" }\n        }\n\n        val res = try {\n            runBlocking { pythonEngine.executeFile(dir, scriptFile, args, timeoutMs) }\n        } finally {\n            if (isTemp) scriptFile.delete()\n        }\n\n        return JSONObject()\n            .put(\"engine\", \"python\")\n            .put(\"stdout\", res.stdout)\n            .put(\"stderr\", res.stderr)\n            .put(\"exitCode\", res.exitCode)\n            .put(\"durationMs\", res.durationMs)\n            .put(\"timedOut\", res.timedOut)\n            .put(\"cancelled\", false)\n    }\n\n    private fun runPhp(@Suppress(\"UNUSED_PARAMETER\") payload: JSONObject): JSONObject {\n        return JSONObject()\n            .put(\"engine\", \"php\")\n            .put(\"stdout\", \"\")\n            .put(\n                \"stderr\",\n                \"Native PHP execution requires libphp.so compiled for Android (arm64-v8a / x86_64) inside app/src/main/jniLibs/. PHP files can still be edited, managed, and run in the web preview.\"\n            )\n            .put(\"exitCode\", 1)\n            .put(\"durationMs\", 0)\n            .put(\"timedOut\", false)\n            .put(\"cancelled\", false)\n    }\n\n    // -------------------------------------------------------------------------\n    // Workspace Terminal Shell\n    // -------------------------------------------------------------------------\n\n    private fun execTerminal(payload: JSONObject): JSONObject {\n        val projectId = payload.getString(\"projectId\")\n        val rootDir = getProjectDir(projectId)\n        val rawCommand = payload.optString(\"command\", \"\").trim()\n        var currentRel = payload.optString(\"cwd\", \"/\").replace(\"\\\\\", \"/\")\n        if (!currentRel.startsWith(\"/\")) currentRel = \"/$currentRel\"\n\n        if (rawCommand.isEmpty()) {\n            return JSONObject()\n                .put(\"stdout\", \"\")\n                .put(\"stderr\", \"\")\n                .put(\"cwd\", currentRel)\n                .put(\"exitCode\", 0)\n        }\n\n        val stdoutBuf = StringBuilder()\n        val stderrBuf = StringBuilder()\n        var exitCode = 0\n        var clearFlag = false\n\n        val segments = splitChain(rawCommand)\n        for ((op, cmdStr) in segments) {\n            if (op == \"&&\" && exitCode != 0) continue\n            val trimmed = cmdStr.trim()\n            if (trimmed.isEmpty()) continue\n\n            val redirParts = parseRedirection(trimmed)\n            val tokens = tokenize(redirParts.command)\n            if (tokens.isEmpty()) continue\n\n            val cmd = tokens[0]\n            val args = tokens.drop(1)\n            val stepOut = StringBuilder()\n            val stepErr = StringBuilder()\n            val cwdFile = resolveTermPath(rootDir, currentRel, \".\")\n\n            when (cmd) {\n                \"clear\" -> clearFlag = true\n                \"pwd\" -> stepOut.append(currentRel).append('\\n')\n                \"whoami\" -> stepOut.append(\"codedev\\n\")\n                \"date\" -> stepOut.append(Date().toString()).append('\\n')\n                \"env\" -> {\n                    stepOut.append(\"USER=codedev\\n\")\n                    stepOut.append(\"PWD=\").append(currentRel).append('\\n')\n                    stepOut.append(\"PLATFORM=android-api-\").append(Build.VERSION.SDK_INT).append('\\n')\n                    stepOut.append(\"HOME=/\\n\")\n                }\n                \"which\" -> {\n                    val target = args.firstOrNull() ?: \"\"\n                    when (target) {\n                        \"python\", \"python3\" -> stepOut.append(\"chaquopy://python3.11\\n\")\n                        \"php\" -> { stepErr.append(\"php: libphp.so not bundled in this APK\\n\"); exitCode = 1 }\n                        else -> stepOut.append(\"/workspace-shell/builtin/\").append(target).append('\\n')\n                    }\n                }\n                \"cd\" -> {\n                    val targetArg = args.firstOrNull() ?: \"/\"\n                    val nextFile = resolveTermPath(rootDir, currentRel, targetArg)\n                    if (!nextFile.exists() || !nextFile.isDirectory) {\n                        stepErr.append(\"cd: $targetArg: No such directory\\n\")\n                        exitCode = 1\n                    } else {\n                        val rel = nextFile.relativeTo(rootDir).path.replace(File.separatorChar, '/')\n                        currentRel = if (rel.isEmpty()) \"/\" else \"/$rel\"\n                        exitCode = 0\n                    }\n                }\n                \"ls\" -> {\n                    val nonFlags = args.filterNot { it.startsWith(\"-\") }\n                    val target = if (nonFlags.isEmpty()) cwdFile else resolveTermPath(rootDir, currentRel, nonFlags[0])\n                    if (!target.exists()) {\n                        stepErr.append(\"ls: cannot access '${nonFlags.firstOrNull() ?: \".\"}': No such file or directory\\n\")\n                        exitCode = 1\n                    } else if (target.isFile) {\n                        stepOut.append(target.name).append('\\n')\n                        exitCode = 0\n                    } else {\n                        val showAll = args.any { it.startsWith(\"-\") && it.contains(\"a\") }\n                        val longFmt = args.any { it.startsWith(\"-\") && it.contains(\"l\") }\n                        val children = (target.listFiles() ?: emptyArray())\n                            .filter { showAll || !it.name.startsWith(\".\") }\n                            .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase(Locale.US) }))\n                        if (longFmt) {\n                            children.forEach {\n                                val typeChar = if (it.isDirectory) \"d\" else \"-\"\n                                stepOut.append(\"$typeChar ${it.length().toString().padStart(8)} ${it.name}${if (it.isDirectory) \"/\" else \"\"}\\n\")\n                            }\n                        } else {\n                            if (children.isNotEmpty()) {\n                                stepOut.append(children.joinToString(\"  \") { it.name + if (it.isDirectory) \"/\" else \"\" }).append('\\n')\n                            }\n                        }\n                        exitCode = 0\n                    }\n                }\n                \"mkdir\" -> {\n                    val names = args.filterNot { it.startsWith(\"-\") }\n                    names.forEach { name ->\n                        resolveTermPath(rootDir, currentRel, name).mkdirs()\n                    }\n                    exitCode = 0\n                }\n                \"touch\" -> {\n                    args.forEach { name ->\n                        val f = resolveTermPath(rootDir, currentRel, name)\n                        f.parentFile?.mkdirs()\n                        if (!f.exists()) f.writeText(\"\")\n                        f.setLastModified(System.currentTimeMillis())\n                    }\n                    exitCode = 0\n                }\n                \"echo\" -> {\n                    stepOut.append(args.joinToString(\" \")).append('\\n')\n                    exitCode = 0\n                }\n                \"cat\" -> {\n                    exitCode = 0\n                    args.forEach { name ->\n                        val f = resolveTermPath(rootDir, currentRel, name)\n                        if (!f.exists() || !f.isFile) {\n                            stepErr.append(\"cat: $name: No such file\\n\")\n                            exitCode = 1\n                        } else {\n                            stepOut.append(f.readText())\n                            if (!stepOut.endsWith(\"\\n\")) stepOut.append('\\n')\n                        }\n                    }\n                }\n                \"head\", \"tail\" -> {\n                    val n = 10\n                    val fileName = args.lastOrNull { !it.startsWith(\"-\") }\n                    if (fileName == null) {\n                        stepErr.append(\"$cmd: missing file operand\\n\"); exitCode = 1\n                    } else {\n                        val f = resolveTermPath(rootDir, currentRel, fileName)\n                        if (!f.exists() || !f.isFile) {\n                            stepErr.append(\"$cmd: $fileName: No such file\\n\"); exitCode = 1\n                        } else {\n                            val lines = f.readLines()\n                            val slice = if (cmd == \"head\") lines.take(n) else lines.takeLast(n)\n                            stepOut.append(slice.joinToString(\"\\n\")).append('\\n')\n                            exitCode = 0\n                        }\n                    }\n                }\n                \"rm\" -> {\n                    val recursive = args.any { it.startsWith(\"-\") && it.contains(\"r\") }\n                    val targets = args.filterNot { it.startsWith(\"-\") }\n                    exitCode = 0\n                    targets.forEach { name ->\n                        val f = resolveTermPath(rootDir, currentRel, name)\n                        if (f.canonicalPath == rootDir.canonicalPath) {\n                            stepErr.append(\"rm: refusing to remove workspace root\\n\"); exitCode = 1\n                        } else if (!f.exists()) {\n                            stepErr.append(\"rm: $name: No such file or directory\\n\"); exitCode = 1\n                        } else if (f.isDirectory && !recursive) {\n                            stepErr.append(\"rm: $name: is a directory (use -r)\\n\"); exitCode = 1\n                        } else {\n                            if (f.isDirectory) f.deleteRecursively() else f.delete()\n                        }\n                    }\n                    touchProjectUpdated(projectId)\n                }\n                \"cp\", \"mv\" -> {\n                    val targets = args.filterNot { it.startsWith(\"-\") }\n                    if (targets.size < 2) {\n                        stepErr.append(\"$cmd: missing destination operand\\n\"); exitCode = 1\n                    } else {\n                        val src = resolveTermPath(rootDir, currentRel, targets[0])\n                        var dst = resolveTermPath(rootDir, currentRel, targets[1])\n                        if (!src.exists()) {\n                            stepErr.append(\"$cmd: ${targets[0]}: No such file\\n\"); exitCode = 1\n                        } else {\n                            if (dst.isDirectory) dst = File(dst, src.name)\n                            dst.parentFile?.mkdirs()\n                            if (cmd == \"cp\") {\n                                if (src.isDirectory) src.copyRecursively(dst, overwrite = true) else src.copyTo(dst, overwrite = true)\n                            } else {\n                                src.renameTo(dst)\n                            }\n                            touchProjectUpdated(projectId)\n                            exitCode = 0\n                        }\n                    }\n                }\n                \"find\" -> {\n                    val base = args.firstOrNull { !it.startsWith(\"-\") }?.let { resolveTermPath(rootDir, currentRel, it) } ?: cwdFile\n                    base.walkTopDown().forEach {\n                        val rel = it.relativeTo(rootDir).path.replace(File.separatorChar, '/')\n                        stepOut.append(if (rel.isEmpty()) \".\" else \"./$rel\").append('\\n')\n                    }\n                    exitCode = 0\n                }\n                \"grep\" -> {\n                    val pattern = args.firstOrNull()\n                    val fileArg = args.getOrNull(1)\n                    if (pattern == null || fileArg == null) {\n                        stepErr.append(\"usage: grep <pattern> <file>\\n\"); exitCode = 1\n                    } else {\n                        val f = resolveTermPath(rootDir, currentRel, fileArg)\n                        if (!f.exists() || !f.isFile) {\n                            stepErr.append(\"grep: $fileArg: No such file\\n\"); exitCode = 1\n                        } else {\n                            f.readLines().forEachIndexed { idx, line ->\n                                if (line.contains(pattern, ignoreCase = true)) {\n                                    stepOut.append(\"${idx + 1}: $line\\n\")\n                                }\n                            }\n                            exitCode = 0\n                        }\n                    }\n                }\n                \"python\", \"python3\" -> {\n                    if (args.firstOrNull() == \"--version\" || args.firstOrNull() == \"-V\") {\n                        val (avail, ver) = getPythonVersionString()\n                        if (avail) {\n                            stepOut.append(\"Python $ver\\n\"); exitCode = 0\n                        } else {\n                            stepErr.append(\"Python runtime unavailable\\n\"); exitCode = 1\n                        }\n                    } else if (args.firstOrNull() == \"-c\" && args.size >= 2) {\n                        val pyRes = runPython(JSONObject().put(\"projectId\", projectId).put(\"code\", args[1]))\n                        stepOut.append(pyRes.optString(\"stdout\"))\n                        stepErr.append(pyRes.optString(\"stderr\"))\n                        exitCode = pyRes.optInt(\"exitCode\", 0)\n                    } else if (args.isNotEmpty()) {\n                        val script = resolveTermPath(rootDir, currentRel, args[0])\n                        val relScript = script.relativeTo(rootDir).path.replace(File.separatorChar, '/')\n                        val pyRes = runPython(\n                            JSONObject()\n                                .put(\"projectId\", projectId)\n                                .put(\"filePath\", relScript)\n                                .put(\"args\", JSONArray(args.drop(1)))\n                        )\n                        stepOut.append(pyRes.optString(\"stdout\"))\n                        stepErr.append(pyRes.optString(\"stderr\"))\n                        exitCode = pyRes.optInt(\"exitCode\", 0)\n                    } else {\n                        stepErr.append(\"Interactive REPL unavailable; run: python3 script.py or python3 -c \\\"print(1)\\\"\\n\")\n                        exitCode = 1\n                    }\n                }\n                \"php\" -> {\n                    stepErr.append(\"php: native libphp.so is not bundled inside this APK.\\n\")\n                    exitCode = 1\n                }\n                \"help\" -> {\n                    stepOut.append(\"Available commands: ls, cd, pwd, mkdir, touch, cat, echo, cp, mv, rm, head, tail, find, grep, python3, php, clear, whoami, date, env, which\\n\")\n                    exitCode = 0\n                }\n                else -> {\n                    stepErr.append(\"$cmd: command not found (type 'help' for workspace shell commands)\\n\")\n                    exitCode = 127\n                }\n            }\n\n            if (redirParts.targetFile != null && stepOut.isNotEmpty()) {\n                val outFile = resolveTermPath(rootDir, currentRel, redirParts.targetFile)\n                outFile.parentFile?.mkdirs()\n                if (redirParts.append) outFile.appendText(stepOut.toString()) else outFile.writeText(stepOut.toString())\n                touchProjectUpdated(projectId)\n            } else {\n                stdoutBuf.append(stepOut)\n            }\n            stderrBuf.append(stepErr)\n        }\n\n        return JSONObject()\n            .put(\"stdout\", stdoutBuf.toString())\n            .put(\"stderr\", stderrBuf.toString())\n            .put(\"cwd\", currentRel)\n            .put(\"clear\", clearFlag)\n            .put(\"exitCode\", exitCode)\n    }\n\n    private fun resolveTermPath(rootDir: File, cwdRel: String, raw: String): File {\n        val base = if (raw.startsWith(\"/\")) {\n            File(rootDir, raw.trimStart('/'))\n        } else {\n            val cwdClean = cwdRel.trimStart('/')\n            val cwdDir = if (cwdClean.isEmpty()) rootDir else File(rootDir, cwdClean)\n            File(cwdDir, raw)\n        }\n        val canon = base.canonicalFile\n        val rootCanon = rootDir.canonicalPath\n        require(canon.path == rootCanon || canon.path.startsWith(rootCanon + File.separator)) {\n            \"Path escapes project workspace\"\n        }\n        return canon\n    }\n\n    private fun splitChain(input: String): List<Pair<String, String>> {\n        val result = mutableListOf<Pair<String, String>>()\n        val current = StringBuilder()\n        var pendingOp = \"\"\n        var quote: Char? = null\n        var i = 0\n        while (i < input.length) {\n            val c = input[i]\n            if (quote != null) {\n                current.append(c)\n                if (c == quote) quote = null\n                i++\n            } else if (c == '\"' || c == '\\'') {\n                quote = c\n                current.append(c)\n                i++\n            } else if (c == '&' && i + 1 < input.length && input[i + 1] == '&') {\n                result.add(pendingOp to current.toString())\n                current.clear()\n                pendingOp = \"&&\"\n                i += 2\n            } else if (c == ';') {\n                result.add(pendingOp to current.toString())\n                current.clear()\n                pendingOp = \";\"\n                i++\n            } else {\n                current.append(c)\n                i++\n            }\n        }\n        if (current.isNotEmpty()) result.add(pendingOp to current.toString())\n        return result\n    }\n\n    private data class RedirectionResult(val command: String, val targetFile: String?, val append: Boolean)\n\n    private fun parseRedirection(cmd: String): RedirectionResult {\n        var quote: Char? = null\n        var i = 0\n        while (i < cmd.length) {\n            val c = cmd[i]\n            if (quote != null) {\n                if (c == quote) quote = null\n                i++\n            } else if (c == '\"' || c == '\\'') {\n                quote = c\n                i++\n            } else if (c == '>') {\n                val append = i + 1 < cmd.length && cmd[i + 1] == '>'\n                val left = cmd.substring(0, i).trim()\n                val right = cmd.substring(i + if (append) 2 else 1).trim().trim('\"', '\\'')\n                return RedirectionResult(left, right.ifEmpty { null }, append)\n            } else {\n                i++\n            }\n        }\n        return RedirectionResult(cmd, null, false)\n    }\n\n    private fun tokenize(cmd: String): List<String> {\n        val tokens = mutableListOf<String>()\n        val current = StringBuilder()\n        var quote: Char? = null\n        var i = 0\n        while (i < cmd.length) {\n            val c = cmd[i]\n            if (quote != null) {\n                if (c == quote) quote = null else current.append(c)\n            } else if (c == '\"' || c == '\\'') {\n                quote = c\n            } else if (c.isWhitespace()) {\n                if (current.isNotEmpty()) {\n                    tokens.add(current.toString())\n                    current.clear()\n                }\n            } else {\n                current.append(c)\n            }\n            i++\n        }\n        if (current.isNotEmpty()) tokens.add(current.toString())\n        return tokens\n    }\n\n    // -------------------------------------------------------------------------\n    // Localhost Loopback Server (127.0.0.1 only)\n    // -------------------------------------------------------------------------\n\n    private fun pushServerLog(level: String, message: String, method: String? = null, path: String? = null, status: Int? = null, durationMs: Long? = null) {\n        val obj = JSONObject()\n            .put(\"id\", UUID.randomUUID().toString().take(8))\n            .put(\"timestamp\", nowIso())\n            .put(\"level\", level)\n            .put(\"message\", message)\n        if (method != null) obj.put(\"method\", method)\n        if (path != null) obj.put(\"path\", path)\n        if (status != null) obj.put(\"statusCode\", status)\n        if (durationMs != null) obj.put(\"durationMs\", durationMs)\n        serverLogs.add(0, obj)\n        while (serverLogs.size > 150) serverLogs.removeAt(serverLogs.size - 1)\n    }\n\n    private fun getServerState(): JSONObject {\n        val logsArr = JSONArray()\n        for (item in serverLogs) logsArr.put(item)\n        return JSONObject()\n            .put(\"running\", serverRunning.get())\n            .put(\"projectId\", serverProjectId ?: JSONObject.NULL)\n            .put(\"projectName\", serverProjectName ?: JSONObject.NULL)\n            .put(\"host\", \"127.0.0.1\")\n            .put(\"port\", serverPort)\n            .put(\"url\", if (serverRunning.get()) \"http://127.0.0.1:$serverPort/\" else JSONObject.NULL)\n            .put(\"startedAt\", serverStartedAt ?: JSONObject.NULL)\n            .put(\"requestCount\", serverRequestCount.get())\n            .put(\"errorCount\", serverErrorCount.get())\n            .put(\"logs\", logsArr)\n            .put(\"lastError\", serverLastError ?: JSONObject.NULL)\n    }\n\n    @Synchronized\n    private fun startServer(payload: JSONObject): JSONObject {\n        val projectId = safeProjectId(payload.getString(\"projectId\"))\n        val requestedPort = payload.optInt(\"port\", serverPort).coerceIn(1024, 65535)\n        val projectDir = getProjectDir(projectId)\n        require(projectDir.exists()) { \"Project directory not found\" }\n        val meta = findProjectMeta(projectId)\n\n        stopServer()\n\n        val loopback = InetAddress.getByName(\"127.0.0.1\")\n        var boundSocket: ServerSocket? = null\n        var actualPort = requestedPort\n        var lastBindErr: Exception? = null\n        for (candidate in listOf(requestedPort, requestedPort + 1, requestedPort + 2, 0)) {\n            try {\n                boundSocket = ServerSocket(candidate, 32, loopback)\n                actualPort = boundSocket.localPort\n                break\n            } catch (e: Exception) {\n                lastBindErr = e\n            }\n        }\n        if (boundSocket == null) {\n            serverLastError = lastBindErr?.message ?: \"Failed to bind loopback socket\"\n            error(serverLastError!!)\n        }\n\n        serverSocket = boundSocket\n        serverPort = actualPort\n        serverProjectId = projectId\n        serverProjectName = meta?.optString(\"name\", projectId) ?: projectId\n        serverStartedAt = nowIso()\n        serverRequestCount.set(0)\n        serverErrorCount.set(0)\n        serverLastError = null\n        serverRunning.set(true)\n\n        pushServerLog(\"info\", \"Loopback server started on http://127.0.0.1:$actualPort/ for $serverProjectName\")\n\n        serverThread = Thread({\n            while (serverRunning.get() && !boundSocket.isClosed) {\n                val client = try {\n                    boundSocket.accept()\n                } catch (_: Throwable) {\n                    break\n                }\n                Thread { handleHttpClient(client, projectDir) }.start()\n            }\n        }, \"CodeDev-LoopbackServer\").apply {\n            isDaemon = true\n            start()\n        }\n\n        return getServerState()\n    }\n\n    private fun handleHttpClient(socket: Socket, docRoot: File) {\n        val started = System.currentTimeMillis()\n        socket.use { s ->\n            try {\n                s.soTimeout = 5000\n                val reader = BufferedReader(InputStreamReader(s.getInputStream()))\n                val reqLine = reader.readLine() ?: return\n                val parts = reqLine.split(\" \")\n                val method = parts.getOrNull(0) ?: \"GET\"\n                val rawTarget = parts.getOrNull(1) ?: \"/\"\n                val cleanPath = URLDecoder.decode(rawTarget.substringBefore(\"?\"), \"UTF-8\")\n                val out = s.getOutputStream()\n\n                val relName = if (cleanPath == \"/\" || cleanPath.isBlank()) \"index.html\" else cleanPath.trimStart('/')\n                var target = File(docRoot, relName).canonicalFile\n                val rootCanon = docRoot.canonicalPath + File.separator\n\n                if (!target.path.startsWith(rootCanon)) {\n                    val body = \"403 Forbidden\".toByteArray()\n                    out.write(\"HTTP/1.1 403 Forbidden\\r\\nContent-Type: text/plain\\r\\nContent-Length: ${body.size}\\r\\nConnection: close\\r\\n\\r\\n\".toByteArray())\n                    out.write(body)\n                    serverErrorCount.incrementAndGet()\n                    pushServerLog(\"error\", \"Blocked path escape: $cleanPath\", method, cleanPath, 403, System.currentTimeMillis() - started)\n                    return\n                }\n\n                if (target.isDirectory) {\n                    target = File(target, \"index.html\")\n                }\n\n                if (!target.exists() || !target.isFile) {\n                    val body = \"404 Not Found: $cleanPath\".toByteArray()\n                    out.write(\"HTTP/1.1 404 Not Found\\r\\nContent-Type: text/plain\\r\\nContent-Length: ${body.size}\\r\\nConnection: close\\r\\n\\r\\n\".toByteArray())\n                    out.write(body)\n                    serverRequestCount.incrementAndGet()\n                    pushServerLog(\"request\", \"$method $cleanPath -> 404\", method, cleanPath, 404, System.currentTimeMillis() - started)\n                    return\n                }\n\n                val mime = mimeTypeFor(target.name)\n                val bytes = target.readBytes()\n                out.write(\"HTTP/1.1 200 OK\\r\\nContent-Type: $mime\\r\\nContent-Length: ${bytes.size}\\r\\nCache-Control: no-store\\r\\nConnection: close\\r\\n\\r\\n\".toByteArray())\n                out.write(bytes)\n                out.flush()\n                serverRequestCount.incrementAndGet()\n                pushServerLog(\"request\", \"$method $cleanPath -> 200\", method, cleanPath, 200, System.currentTimeMillis() - started)\n            } catch (e: Throwable) {\n                serverErrorCount.incrementAndGet()\n                pushServerLog(\"error\", e.message ?: \"Request handling error\")\n            }\n        }\n    }\n\n    @Synchronized\n    private fun stopServer(): JSONObject {\n        val wasRunning = serverRunning.getAndSet(false)\n        try { serverSocket?.close() } catch (_: Throwable) {}\n        serverSocket = null\n        serverThread = null\n        if (wasRunning) {\n            pushServerLog(\"info\", \"Loopback server stopped\")\n        }\n        return getServerState()\n    }\n\n    @Synchronized\n    private fun restartServer(payload: JSONObject): JSONObject {\n        val projectId = payload.optString(\"projectId\").ifBlank { serverProjectId ?: \"\" }\n        require(projectId.isNotEmpty()) { \"No project selected for server\" }\n        val port = if (payload.has(\"port\")) payload.optInt(\"port\", serverPort) else serverPort\n        return startServer(JSONObject().put(\"projectId\", projectId).put(\"port\", port))\n    }\n\n    private fun mimeTypeFor(fileName: String): String = when (fileName.substringAfterLast('.', \"\").lowercase(Locale.US)) {\n        \"html\", \"htm\" -> \"text/html; charset=utf-8\"\n        \"css\" -> \"text/css; charset=utf-8\"\n        \"js\", \"mjs\" -> \"application/javascript; charset=utf-8\"\n        \"json\" -> \"application/json; charset=utf-8\"\n        \"svg\" -> \"image/svg+xml\"\n        \"png\" -> \"image/png\"\n        \"jpg\", \"jpeg\" -> \"image/jpeg\"\n        \"webp\" -> \"image/webp\"\n        \"gif\" -> \"image/gif\"\n        \"woff2\" -> \"font/woff2\"\n        \"wasm\" -> \"application/wasm\"\n        \"txt\", \"md\", \"py\", \"php\", \"sql\" -> \"text/plain; charset=utf-8\"\n        else -> \"application/octet-stream\"\n    }\n\n    // -------------------------------------------------------------------------\n    // Python Packages\n    // -------------------------------------------------------------------------\n\n    private fun getPythonPackages(): JSONObject {\n        val (avail, ver) = getPythonVersionString()\n        val stdlib = JSONArray()\n        if (avail) {\n            try {\n                val py = Python.getInstance()\n                val builtins = py.getModule(\"builtins\")\n                val sys = py.getModule(\"sys\")\n                val names = builtins.callAttr(\"sorted\", sys.get(\"stdlib_module_names\")).asList()\n                for (item in names) {\n                    stdlib.put(item.toString())\n                }\n            } catch (_: Throwable) {\n                listOf(\"json\", \"math\", \"os\", \"sys\", \"re\", \"sqlite3\", \"datetime\", \"collections\", \"pathlib\", \"random\", \"urllib\", \"http\")\n                    .forEach { stdlib.put(it) }\n            }\n        }\n        return JSONObject()\n            .put(\"pythonVersion\", ver)\n            .put(\"pipAvailable\", false)\n            .put(\"stdlibModules\", stdlib)\n            .put(\"installedPackages\", JSONArray())\n    }\n\n    // -------------------------------------------------------------------------\n    // phpMyAdmin SQLite 3 Manager (Native Android SQLiteDatabase)\n    // -------------------------------------------------------------------------\n\n    private fun validateDbName(raw: String): String {\n        val clean = raw.trim()\n        require(clean.matches(Regex(\"^[A-Za-z0-9_]{1,40}$\"))) {\n            \"Database name must use letters, numbers, or underscores (1–40 chars)\"\n        }\n        return clean\n    }\n\n    private fun validateIdentifier(raw: String, label: String): String {\n        val clean = raw.trim()\n        require(clean.matches(Regex(\"^[A-Za-z_][A-Za-z0-9_]{0,63}$\"))) {\n            \"Invalid $label identifier: '$clean'\"\n        }\n        return clean\n    }\n\n    private fun dbFileFor(name: String): File {\n        val clean = validateDbName(name)\n        return File(databasesRoot, \"$clean.sqlite\")\n    }\n\n    private fun sqliteVersionString(): String {\n        val temp = File(databasesRoot, \"codedev_demo.sqlite\")\n        return try {\n            SQLiteDatabase.openOrCreateDatabase(temp, null).use { db ->\n                db.rawQuery(\"SELECT sqlite_version()\", null).use { c ->\n                    if (c.moveToFirst()) c.getString(0) else \"Android SQLite\"\n                }\n            }\n        } catch (_: Throwable) {\n            \"Android SQLite\"\n        }\n    }\n\n    private fun listDatabases(): JSONObject {\n        val files = (databasesRoot.listFiles() ?: emptyArray())\n            .filter { it.isFile && it.name.endsWith(\".sqlite\") }\n            .sortedBy { it.name.lowercase(Locale.US) }\n\n        val arr = JSONArray()\n        for (f in files) {\n            val dbName = f.name.removeSuffix(\".sqlite\")\n            val tableCount = try {\n                SQLiteDatabase.openDatabase(f.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->\n                    db.rawQuery(\n                        \"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'\",\n                        null\n                    ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }\n                }\n            } catch (_: Throwable) {\n                0\n            }\n            arr.put(\n                JSONObject()\n                    .put(\"name\", dbName)\n                    .put(\"fileName\", f.name)\n                    .put(\"sizeBytes\", f.length())\n                    .put(\"tableCount\", tableCount)\n                    .put(\"modifiedAt\", isoFormat.format(Date(f.lastModified())))\n            )\n        }\n        return JSONObject()\n            .put(\"databases\", arr)\n            .put(\"sqliteVersion\", sqliteVersionString())\n    }\n\n    private fun createDatabase(payload: JSONObject): JSONObject {\n        val name = validateDbName(payload.getString(\"name\"))\n        val file = dbFileFor(name)\n        require(!file.exists()) { \"Database '$name' already exists\" }\n        SQLiteDatabase.openOrCreateDatabase(file, null).use {\n            it.rawQuery(\"PRAGMA user_version\", null).close()\n        }\n        return JSONObject().put(\"created\", name)\n    }\n\n    private fun deleteDatabase(payload: JSONObject): JSONObject {\n        val name = validateDbName(payload.getString(\"name\"))\n        val file = dbFileFor(name)\n        require(file.exists()) { \"Database '$name' not found\" }\n        file.delete()\n        return JSONObject().put(\"deleted\", name)\n    }\n\n    private fun inspectDatabase(payload: JSONObject): JSONObject {\n        val file = dbFileFor(payload.getString(\"name\"))\n        require(file.exists()) { \"Database not found\" }\n        val tables = JSONArray()\n        SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->\n            val tableNames = mutableListOf<String>()\n            db.rawQuery(\n                \"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata' ORDER BY name\",\n                null\n            ).use { c ->\n                while (c.moveToNext()) tableNames.add(c.getString(0))\n            }\n            for (t in tableNames) {\n                val rowCount = db.rawQuery(\"SELECT COUNT(*) FROM \\\"$t\\\"\", null).use { c ->\n                    if (c.moveToFirst()) c.getInt(0) else 0\n                }\n                val cols = JSONArray()\n                db.rawQuery(\"PRAGMA table_info(\\\"$t\\\")\", null).use { c ->\n                    while (c.moveToNext()) {\n                        cols.put(\n                            JSONObject()\n                                .put(\"cid\", c.getInt(0))\n                                .put(\"name\", c.getString(1))\n                                .put(\"type\", c.getString(2) ?: \"\")\n                                .put(\"notnull\", c.getInt(3))\n                                .put(\"dflt_value\", if (c.isNull(4)) JSONObject.NULL else c.getString(4))\n                                .put(\"pk\", c.getInt(5))\n                        )\n                    }\n                }\n                tables.put(\n                    JSONObject()\n                        .put(\"name\", t)\n                        .put(\"rowCount\", rowCount)\n                        .put(\"columns\", cols)\n                )\n            }\n        }\n        return JSONObject()\n            .put(\"tables\", tables)\n            .put(\"sqliteVersion\", sqliteVersionString())\n    }\n\n    private fun cursorValueToJson(c: android.database.Cursor, index: Int): Any {\n        return when (c.getType(index)) {\n            android.database.Cursor.FIELD_TYPE_NULL -> JSONObject.NULL\n            android.database.Cursor.FIELD_TYPE_INTEGER -> c.getLong(index)\n            android.database.Cursor.FIELD_TYPE_FLOAT -> c.getDouble(index)\n            android.database.Cursor.FIELD_TYPE_BLOB -> \"[BLOB ${c.getBlob(index).size}B]\"\n            else -> c.getString(index) ?: \"\"\n        }\n    }\n\n    private fun runSqlQuery(payload: JSONObject): JSONObject {\n        val file = dbFileFor(payload.getString(\"name\"))\n        require(file.exists()) { \"Database not found\" }\n        val sql = payload.optString(\"sql\", \"\").trim()\n        val started = System.currentTimeMillis()\n        if (sql.isEmpty()) {\n            return JSONObject()\n                .put(\"ok\", false)\n                .put(\"columns\", JSONArray())\n                .put(\"rows\", JSONArray())\n                .put(\"rowCount\", 0)\n                .put(\"message\", \"\")\n                .put(\"error\", \"SQL query is empty\")\n                .put(\"durationMs\", 0)\n        }\n\n        return try {\n            val colsArr = JSONArray()\n            val rowsArr = JSONArray()\n            var message = \"Query executed successfully.\"\n            var rowCount = 0\n\n            SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->\n                val statements = splitSqlStatements(sql)\n                for (stmt in statements) {\n                    val clean = stmt.trim()\n                    if (clean.isEmpty()) continue\n                    val upper = clean.uppercase(Locale.US)\n                    val returnsRows = upper.startsWith(\"SELECT\") || upper.startsWith(\"PRAGMA\") || upper.startsWith(\"WITH\") || upper.startsWith(\"EXPLAIN\")\n                    if (returnsRows) {\n                        db.rawQuery(clean, null).use { c ->\n                            colsArr.putAllReset(c.columnNames)\n                            while (c.moveToNext() && rowsArr.length() < 500) {\n                                val row = JSONArray()\n                                for (i in 0 until c.columnCount) row.put(cursorValueToJson(c, i))\n                                rowsArr.put(row)\n                            }\n                            rowCount = rowsArr.length()\n                            message = \"$rowCount row(s) returned.\"\n                        }\n                    } else {\n                        db.execSQL(clean)\n                        message = \"Statement executed successfully.\"\n                    }\n                }\n            }\n\n            JSONObject()\n                .put(\"ok\", true)\n                .put(\"columns\", colsArr)\n                .put(\"rows\", rowsArr)\n                .put(\"rowCount\", rowCount)\n                .put(\"message\", message)\n                .put(\"durationMs\", System.currentTimeMillis() - started)\n        } catch (e: Throwable) {\n            JSONObject()\n                .put(\"ok\", false)\n                .put(\"columns\", JSONArray())\n                .put(\"rows\", JSONArray())\n                .put(\"rowCount\", 0)\n                .put(\"message\", \"\")\n                .put(\"error\", e.message ?: \"SQL error\")\n                .put(\"durationMs\", System.currentTimeMillis() - started)\n        }\n    }\n\n    private fun JSONArray.putAllReset(names: Array<String>) {\n        while (length() > 0) remove(length() - 1)\n        names.forEach { put(it) }\n    }\n\n    private fun splitSqlStatements(sql: String): List<String> {\n        val out = mutableListOf<String>()\n        val cur = StringBuilder()\n        var inSingle = false\n        var inDouble = false\n        var i = 0\n        while (i < sql.length) {\n            val c = sql[i]\n            when {\n                c == '\\'' && !inDouble -> { inSingle = !inSingle; cur.append(c) }\n                c == '\"' && !inSingle -> { inDouble = !inDouble; cur.append(c) }\n                c == ';' && !inSingle && !inDouble -> {\n                    if (cur.toString().isNotBlank()) out.add(cur.toString().trim())\n                    cur.clear()\n                }\n                else -> cur.append(c)\n            }\n            i++\n        }\n        if (cur.toString().isNotBlank()) out.add(cur.toString().trim())\n        return out\n    }\n\n    private fun getTableRows(payload: JSONObject): JSONObject {\n        val file = dbFileFor(payload.getString(\"name\"))\n        val table = validateIdentifier(payload.getString(\"table\"), \"table\")\n        val limit = payload.optInt(\"limit\", 100).coerceIn(1, 500)\n        val offset = payload.optInt(\"offset\", 0).coerceAtLeast(0)\n        val cols = JSONArray()\n        val rows = JSONArray()\n        var total = 0\n\n        SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->\n            total = db.rawQuery(\"SELECT COUNT(*) FROM \\\"$table\\\"\", null).use { c ->\n                if (c.moveToFirst()) c.getInt(0) else 0\n            }\n            db.rawQuery(\"SELECT rowid AS __rowid, * FROM \\\"$table\\\" LIMIT ? OFFSET ?\", arrayOf(limit.toString(), offset.toString())).use { c ->\n                for (name in c.columnNames) cols.put(name)\n                while (c.moveToNext()) {\n                    val row = JSONArray()\n                    for (i in 0 until c.columnCount) row.put(cursorValueToJson(c, i))\n                    rows.put(row)\n                }\n            }\n        }\n        return JSONObject()\n            .put(\"columns\", cols)\n            .put(\"rows\", rows)\n            .put(\"total\", total)\n    }\n\n    private fun insertTableRow(payload: JSONObject): JSONObject {\n        val file = dbFileFor(payload.getString(\"name\"))\n        val table = validateIdentifier(payload.getString(\"table\"), \"table\")\n        val valuesObj = payload.getJSONObject(\"values\")\n        val cv = ContentValues()\n        val keys = valuesObj.keys()\n        while (keys.hasNext()) {\n            val col = validateIdentifier(keys.next(), \"column\")\n            when {\n                valuesObj.isNull(col) -> cv.putNull(col)\n                valuesObj.opt(col) is Number -> {\n                    val num = valuesObj.get(col) as Number\n                    if (num is Double || num is Float) cv.put(col, num.toDouble()) else cv.put(col, num.toLong())\n                }\n                else -> cv.put(col, valuesObj.optString(col))\n            }\n        }\n        val rowid = SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->\n            db.insertOrThrow(\"\\\"$table\\\"\", null, cv)\n        }\n        return JSONObject().put(\"rowid\", rowid)\n    }\n\n    private fun deleteTableRow(payload: JSONObject): JSONObject {\n        val file = dbFileFor(payload.getString(\"name\"))\n        val table = validateIdentifier(payload.getString(\"table\"), \"table\")\n        val rowid = payload.getLong(\"rowid\")\n        val count = SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->\n            db.delete(\"\\\"$table\\\"\", \"rowid = ?\", arrayOf(rowid.toString()))\n        }\n        return JSONObject().put(\"deleted\", count > 0)\n    }\n\n    private fun createTable(payload: JSONObject): JSONObject {\n        val file = dbFileFor(payload.getString(\"name\"))\n        val tableName = validateIdentifier(payload.getString(\"tableName\"), \"table\")\n        val colsArr = payload.getJSONArray(\"columns\")\n        require(colsArr.length() > 0) { \"At least one column is required\" }\n\n        val defs = mutableListOf<String>()\n        for (i in 0 until colsArr.length()) {\n            val col = colsArr.getJSONObject(i)\n            val colName = validateIdentifier(col.getString(\"name\"), \"column\")\n            val rawType = col.optString(\"type\", \"TEXT\").uppercase(Locale.US)\n            val safeType = if (rawType in setOf(\"INTEGER\", \"TEXT\", \"REAL\", \"BLOB\", \"NUMERIC\")) rawType else \"TEXT\"\n            val parts = mutableListOf(\"\\\"$colName\\\"\", safeType)\n            if (col.optBoolean(\"primaryKey\", false)) {\n                parts.add(\"PRIMARY KEY\")\n                if (col.optBoolean(\"autoIncrement\", false) && safeType == \"INTEGER\") {\n                    parts.add(\"AUTOINCREMENT\")\n                }\n            }\n            if (col.optBoolean(\"notNull\", false)) parts.add(\"NOT NULL\")\n            defs.add(parts.joinToString(\" \"))\n        }\n        val sql = \"CREATE TABLE \\\"$tableName\\\" (${defs.joinToString(\", \")})\"\n        SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->\n            db.execSQL(sql)\n        }\n        return JSONObject().put(\"created\", tableName)\n    }\n\n    private fun dropTable(payload: JSONObject): JSONObject {\n        val file = dbFileFor(payload.getString(\"name\"))\n        val table = validateIdentifier(payload.getString(\"table\"), \"table\")\n        SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->\n            db.execSQL(\"DROP TABLE IF EXISTS \\\"$table\\\"\")\n        }\n        return JSONObject().put(\"dropped\", table)\n    }\n\n    private fun importSql(payload: JSONObject): JSONObject {\n        val file = dbFileFor(payload.getString(\"name\"))\n        val sql = payload.optString(\"sql\", \"\")\n        SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->\n            db.beginTransaction()\n            try {\n                for (stmt in splitSqlStatements(sql)) {\n                    val clean = stmt.trim()\n                    if (clean.isNotEmpty()) db.execSQL(clean)\n                }\n                db.setTransactionSuccessful()\n            } finally {\n                db.endTransaction()\n            }\n        }\n        return JSONObject().put(\"imported\", true)\n    }\n\n    private fun exportDatabaseSql(payload: JSONObject): JSONObject {\n        val name = validateDbName(payload.getString(\"name\"))\n        val file = dbFileFor(name)\n        require(file.exists()) { \"Database not found\" }\n        val dump = StringBuilder(\"-- CODE DEV SQLite Dump: $name\\nBEGIN TRANSACTION;\\n\")\n        SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->\n            val tables = mutableListOf<Pair<String, String>>()\n            db.rawQuery(\n                \"SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata' ORDER BY name\",\n                null\n            ).use { c ->\n                while (c.moveToNext()) tables.add(c.getString(0) to (c.getString(1) ?: \"\"))\n            }\n            for ((tName, createSql) in tables) {\n                if (createSql.isNotBlank()) dump.append(createSql).append(\";\\n\")\n                db.rawQuery(\"SELECT * FROM \\\"$tName\\\"\", null).use { c ->\n                    val colNames = c.columnNames.joinToString(\", \") { \"\\\"$it\\\"\" }\n                    while (c.moveToNext()) {\n                        val vals = (0 until c.columnCount).joinToString(\", \") { i ->\n                            when (c.getType(i)) {\n                                android.database.Cursor.FIELD_TYPE_NULL -> \"NULL\"\n                                android.database.Cursor.FIELD_TYPE_INTEGER -> c.getLong(i).toString()\n                                android.database.Cursor.FIELD_TYPE_FLOAT -> c.getDouble(i).toString()\n                                else -> \"'\" + (c.getString(i) ?: \"\").replace(\"'\", \"''\") + \"'\"\n                            }\n                        }\n                        dump.append(\"INSERT INTO \\\"$tName\\\" ($colNames) VALUES ($vals);\\n\")\n                    }\n                }\n            }\n        }\n        dump.append(\"COMMIT;\\n\")\n        return JSONObject().put(\"sql\", dump.toString()).put(\"fileName\", \"$name.sql\")\n    }\n\n    // -------------------------------------------------------------------------\n    // Offline HTML Preview Builder (inlines local CSS/JS + console bridge)\n    // -------------------------------------------------------------------------\n\n    private fun buildPreviewHtml(payload: JSONObject): JSONObject {\n        val projectId = payload.getString(\"projectId\")\n        val dir = getProjectDir(projectId)\n        val requested = payload.optString(\"filePath\", \"\").trim()\n        val meta = findProjectMeta(projectId)\n        val targetRel = when {\n            requested.isNotEmpty() -> requested\n            meta != null -> meta.optString(\"entryFile\", \"index.html\")\n            else -> \"index.html\"\n        }\n\n        val targetFile = try {\n            resolveProjectFile(dir, targetRel)\n        } catch (_: Throwable) {\n            resolveProjectFile(dir, \"index.html\")\n        }\n\n        if (!targetFile.exists() || !targetFile.isFile) {\n            return JSONObject()\n                .put(\"file\", targetRel)\n                .put(\n                    \"html\",\n                    \"<!doctype html><html><body style='font-family:system-ui;padding:24px;'><h3>Preview file not found: ${targetRel}</h3></body></html>\"\n                )\n        }\n\n        val ext = targetFile.extension.lowercase(Locale.US)\n        var html = if (ext == \"html\" || ext == \"htm\") {\n            targetFile.readText()\n        } else {\n            val escaped = targetFile.readText()\n                .replace(\"&\", \"&amp;\")\n                .replace(\"<\", \"&lt;\")\n                .replace(\">\", \"&gt;\")\n            \"<!doctype html><html><body style='font-family:monospace;white-space:pre-wrap;padding:20px;'>$escaped</body></html>\"\n        }\n\n        val baseDir = targetFile.parentFile ?: dir\n\n        // Inline local <link rel=\"stylesheet\" href=\"...\">\n        val cssLinkRegex = Regex(\"\"\"<link[^>]*href=[\"']([^\"']+)[\"'][^>]*>\"\"\", RegexOption.IGNORE_CASE)\n        html = cssLinkRegex.replace(html) { match ->\n            val tag = match.value\n            val href = match.groupValues[1]\n            if (!tag.lowercase(Locale.US).contains(\"stylesheet\") || href.startsWith(\"http\") || href.startsWith(\"//\") || href.startsWith(\"data:\")) {\n                tag\n            } else {\n                try {\n                    val cssFile = resolveProjectFile(dir, File(baseDir, href).relativeTo(dir).path)\n                    if (cssFile.exists() && cssFile.isFile) \"<style>\\n${cssFile.readText()}\\n</style>\" else tag\n                } catch (_: Throwable) {\n                    tag\n                }\n            }\n        }\n\n        // Inline local <script src=\"...\"></script>\n        val scriptRegex = Regex(\"\"\"<script[^>]*src=[\"']([^\"']+)[\"'][^>]*>\\s*</script>\"\"\", RegexOption.IGNORE_CASE)\n        html = scriptRegex.replace(html) { match ->\n            val src = match.groupValues[1]\n            if (src.startsWith(\"http\") || src.startsWith(\"//\") || src.startsWith(\"data:\")) {\n                match.value\n            } else {\n                try {\n                    val jsFile = resolveProjectFile(dir, File(baseDir, src).relativeTo(dir).path)\n                    if (jsFile.exists() && jsFile.isFile) \"<script>\\n${jsFile.readText()}\\n</script>\" else match.value\n                } catch (_: Throwable) {\n                    match.value\n                }\n            }\n        }\n\n        val bridgeScript = \"\"\"<script>(function(){\n  const send = (level, args) => {\n    try {\n      parent.postMessage({ source: 'codedev-preview', level, message: args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ') }, '*');\n    } catch (_) {}\n  };\n  ['log','warn','error','info'].forEach(lv => {\n    const orig = console[lv];\n    console[lv] = function(...args){ send(lv, args); orig && orig.apply(console, args); };\n  });\n  window.addEventListener('error', e => send('error', [e.message + (e.lineno ? ' (line ' + e.lineno + ')' : '')]));\n})();</script>\"\"\"\n\n        html = if (html.contains(\"</head>\", ignoreCase = true)) {\n            html.replaceFirst(Regex(\"</head>\", RegexOption.IGNORE_CASE)) { \"$bridgeScript\\n</head>\" }\n        } else {\n            bridgeScript + \"\\n\" + html\n        }\n\n        return JSONObject().put(\"html\", html).put(\"file\", targetRel)\n    }\n}\n"
   },
   {
-    path: 'app/src/main/java/com/codedev/ide/server/LocalServerService.kt',
-    language: 'kotlin',
-    description: 'Loopback-only HTTP server running as a Foreground Service on 127.0.0.1',
-    content: `package com.codedev.ide.server
-
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.Service
-import android.content.Intent
-import android.os.IBinder
-import androidx.core.app.NotificationCompat
-import kotlinx.coroutines.*
-import java.io.BufferedReader
-import java.io.File
-import java.io.InputStreamReader
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.Socket
-
-class LocalServerService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var serverSocket: ServerSocket? = null
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val port = intent?.getIntExtra(EXTRA_PORT, 8080) ?: 8080
-        val rootPath = intent?.getStringExtra(EXTRA_ROOT) ?: return START_NOT_STICKY
-        startForeground(NOTIFICATION_ID, buildNotification(port))
-        startLoopbackServer(File(rootPath), port)
-        return START_NOT_STICKY
-    }
-
-    private fun startLoopbackServer(docRoot: File, port: Int) {
-        serverSocket?.close()
-        scope.launch {
-            val loopback = InetAddress.getByName("127.0.0.1")
-            val socket = ServerSocket(port, 50, loopback)
-            serverSocket = socket
-            while (isActive && !socket.isClosed) {
-                val client = try {
-                    socket.accept()
-                } catch (_: Exception) {
-                    break
-                }
-                launch { handleClient(client, docRoot) }
-            }
-        }
-    }
-
-    private fun handleClient(socket: Socket, docRoot: File) {
-        socket.use { s ->
-            val reader = BufferedReader(InputStreamReader(s.getInputStream()))
-            val requestLine = reader.readLine() ?: return
-            val path = requestLine.split(" ").getOrNull(1)?.substringBefore("?") ?: "/"
-            val targetName = if (path == "/" || path.isBlank()) "index.html" else path.trimStart('/')
-            val file = File(docRoot, targetName).canonicalFile
-            val out = s.getOutputStream()
-
-            if (!file.path.startsWith(docRoot.canonicalPath + File.separator) || !file.exists()) {
-                val msg = "404 Not Found"
-                out.write("HTTP/1.1 404 Not Found\\r\\nContent-Length: \${msg.length}\\r\\n\\r\\n\$msg".toByteArray())
-                return
-            }
-            val bytes = file.readBytes()
-            out.write("HTTP/1.1 200 OK\\r\\nContent-Length: \${bytes.size}\\r\\nConnection: close\\r\\n\\r\\n".toByteArray())
-            out.write(bytes)
-            out.flush()
-        }
-    }
-
-    private fun buildNotification(port: Int): Notification {
-        val channelId = "codedev_server"
-        val mgr = getSystemService(NotificationManager::class.java)
-        mgr.createNotificationChannel(
-            NotificationChannel(channelId, "Local Dev Server", NotificationManager.IMPORTANCE_LOW)
-        )
-        return NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Code Dev Server Running")
-            .setContentText("Serving on http://127.0.0.1:\$port/")
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .build()
-    }
-
-    override fun onDestroy() {
-        serverSocket?.close()
-        scope.cancel()
-        super.onDestroy()
-    }
-
-    companion object {
-        const val EXTRA_PORT = "port"
-        const val EXTRA_ROOT = "root"
-        const val NOTIFICATION_ID = 4040
-    }
-}
-`,
+    "path": "app/src/main/java/com/codedev/ide/runtime/PythonEngine.kt",
+    "language": "kotlin",
+    "description": "Chaquopy Python 3.11 execution runner with timeout",
+    "content": "package com.codedev.ide.runtime\n\nimport com.chaquo.python.Python\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.withContext\nimport kotlinx.coroutines.withTimeoutOrNull\nimport java.io.File\n\ndata class ExecutionResult(\n    val stdout: String,\n    val stderr: String,\n    val exitCode: Int,\n    val durationMs: Long,\n    val timedOut: Boolean = false\n)\n\nclass PythonEngine {\n    suspend fun executeFile(\n        projectDir: File,\n        scriptFile: File,\n        args: List<String> = emptyList(),\n        timeoutMs: Long = 10_000L\n    ): ExecutionResult = withContext(Dispatchers.IO) {\n        val start = System.currentTimeMillis()\n        val result = withTimeoutOrNull(timeoutMs) {\n            try {\n                val py = Python.getInstance()\n                val runner = py.getModule(\"codedev_runner\")\n                val output = runner.callAttr(\n                    \"run_file\",\n                    projectDir.absolutePath,\n                    scriptFile.absolutePath,\n                    args.toTypedArray()\n                ).asList()\n                ExecutionResult(\n                    stdout = output[0].toString(),\n                    stderr = output[1].toString(),\n                    exitCode = output[2].toInt(),\n                    durationMs = System.currentTimeMillis() - start\n                )\n            } catch (e: Exception) {\n                ExecutionResult(\n                    stdout = \"\",\n                    stderr = e.stackTraceToString(),\n                    exitCode = 1,\n                    durationMs = System.currentTimeMillis() - start\n                )\n            }\n        }\n        result ?: ExecutionResult(\n            stdout = \"\",\n            stderr = \"Execution timed out after ${timeoutMs / 1000}s.\",\n            exitCode = 124,\n            durationMs = System.currentTimeMillis() - start,\n            timedOut = true\n        )\n    }\n}\n"
   },
   {
-    path: 'app/src/main/java/com/codedev/ide/ui/CodeDevApp.kt',
-    language: 'kotlin',
-    description: 'Bottom Navigation Bar with Home, Projects, Editor, Terminal, and Settings destinations',
-    content: `package com.codedev.ide.ui
-
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-
-enum class IdeDestination(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Outlined.Home),
-    PROJECTS("Projects", Icons.Outlined.Folder),
-    EDITOR("Editor", Icons.Outlined.Code),
-    TERMINAL("Terminal", Icons.Outlined.Terminal),
-    SETTINGS("Settings", Icons.Outlined.Settings)
-}
-
-@Composable
-fun CodeDevApp() {
-    var selected by remember { mutableStateOf(IdeDestination.HOME) }
-
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                IdeDestination.entries.forEach { dest ->
-                    NavigationBarItem(
-                        selected = selected == dest,
-                        onClick = { selected = dest },
-                        icon = { Icon(dest.icon, contentDescription = dest.label) },
-                        label = { Text(dest.label) }
-                    )
-                }
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "CODE DEV — \${selected.label}",
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
-    }
-}
-`,
+    "path": "app/src/main/python/codedev_runner.py",
+    "language": "python",
+    "description": "Python runner capturing stdout, stderr, and exit code",
+    "content": "import contextlib\nimport io\nimport os\nimport runpy\nimport sys\nimport traceback\n\n\ndef run_file(project_dir: str, script_path: str, args=None):\n    stdout_buf = io.StringIO()\n    stderr_buf = io.StringIO()\n    exit_code = 0\n\n    prev_cwd = os.getcwd()\n    prev_argv = sys.argv[:]\n    added_path = False\n\n    try:\n        os.chdir(project_dir)\n        if project_dir not in sys.path:\n            sys.path.insert(0, project_dir)\n            added_path = True\n        sys.argv = [script_path] + (list(args) if args else [])\n        with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):\n            runpy.run_path(script_path, run_name=\"__main__\")\n    except SystemExit as exc:\n        exit_code = int(exc.code) if isinstance(exc.code, int) else 0\n    except Exception:\n        exit_code = 1\n        stderr_buf.write(traceback.format_exc())\n    finally:\n        os.chdir(prev_cwd)\n        sys.argv = prev_argv\n        if added_path and project_dir in sys.path:\n            sys.path.remove(project_dir)\n\n    return [stdout_buf.getvalue(), stderr_buf.getvalue(), exit_code]\n"
   },
+  {
+    "path": "app/src/main/java/com/codedev/ide/server/LocalServerService.kt",
+    "language": "kotlin",
+    "description": "Optional foreground service for loopback 127.0.0.1 serving",
+    "content": "package com.codedev.ide.server\n\nimport android.app.Notification\nimport android.app.NotificationChannel\nimport android.app.NotificationManager\nimport android.app.Service\nimport android.content.Intent\nimport android.os.IBinder\nimport androidx.core.app.NotificationCompat\nimport kotlinx.coroutines.CoroutineScope\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.SupervisorJob\nimport kotlinx.coroutines.cancel\nimport kotlinx.coroutines.isActive\nimport kotlinx.coroutines.launch\nimport java.io.BufferedReader\nimport java.io.File\nimport java.io.InputStreamReader\nimport java.net.InetAddress\nimport java.net.ServerSocket\nimport java.net.Socket\n\nclass LocalServerService : Service() {\n    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)\n    private var serverSocket: ServerSocket? = null\n\n    override fun onBind(intent: Intent?): IBinder? = null\n\n    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {\n        val port = intent?.getIntExtra(EXTRA_PORT, 8080) ?: 8080\n        val rootPath = intent?.getStringExtra(EXTRA_ROOT) ?: return START_NOT_STICKY\n        startForeground(NOTIFICATION_ID, buildNotification(port))\n        startLoopbackServer(File(rootPath), port)\n        return START_NOT_STICKY\n    }\n\n    private fun startLoopbackServer(docRoot: File, port: Int) {\n        serverSocket?.close()\n        scope.launch {\n            val loopback = InetAddress.getByName(\"127.0.0.1\")\n            val socket = ServerSocket(port, 50, loopback)\n            serverSocket = socket\n            while (isActive && !socket.isClosed) {\n                val client = try {\n                    socket.accept()\n                } catch (_: Exception) {\n                    break\n                }\n                launch { handleClient(client, docRoot) }\n            }\n        }\n    }\n\n    private fun handleClient(socket: Socket, docRoot: File) {\n        socket.use { s ->\n            val reader = BufferedReader(InputStreamReader(s.getInputStream()))\n            val requestLine = reader.readLine() ?: return\n            val path = requestLine.split(\" \").getOrNull(1)?.substringBefore(\"?\") ?: \"/\"\n            val targetName = if (path == \"/\" || path.isBlank()) \"index.html\" else path.trimStart('/')\n            val file = File(docRoot, targetName).canonicalFile\n            val out = s.getOutputStream()\n\n            if (!file.path.startsWith(docRoot.canonicalPath + File.separator) || !file.exists()) {\n                val msg = \"404 Not Found\"\n                out.write(\"HTTP/1.1 404 Not Found\\r\\nContent-Length: ${msg.length}\\r\\n\\r\\n$msg\".toByteArray())\n                return\n            }\n            val bytes = file.readBytes()\n            out.write(\"HTTP/1.1 200 OK\\r\\nContent-Length: ${bytes.size}\\r\\nConnection: close\\r\\n\\r\\n\".toByteArray())\n            out.write(bytes)\n            out.flush()\n        }\n    }\n\n    private fun buildNotification(port: Int): Notification {\n        val channelId = \"codedev_server\"\n        val mgr = getSystemService(NotificationManager::class.java)\n        mgr.createNotificationChannel(\n            NotificationChannel(channelId, \"Local Dev Server\", NotificationManager.IMPORTANCE_LOW)\n        )\n        return NotificationCompat.Builder(this, channelId)\n            .setContentTitle(\"Code Dev Server Running\")\n            .setContentText(\"Serving on http://127.0.0.1:$port/\")\n            .setSmallIcon(android.R.drawable.ic_media_play)\n            .build()\n    }\n\n    override fun onDestroy() {\n        serverSocket?.close()\n        scope.cancel()\n        super.onDestroy()\n    }\n\n    companion object {\n        const val EXTRA_PORT = \"port\"\n        const val EXTRA_ROOT = \"root\"\n        const val NOTIFICATION_ID = 4040\n    }\n}\n"
+  }
 ];

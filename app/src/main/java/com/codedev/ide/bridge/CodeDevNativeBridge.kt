@@ -1893,7 +1893,7 @@ echo "<p>Add libphp.so to jniLibs/<abi>/ to execute PHP directly on Android.</p>
 })();</script>"""
 
         html = if (html.contains("</head>", ignoreCase = true)) {
-            html.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE), "$bridgeScript\n</head>")
+            html.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE)) { "$bridgeScript\n</head>" }
         } else {
             bridgeScript + "\n" + html
         }
