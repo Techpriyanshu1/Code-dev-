@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --cd-font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --cd-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Default Pixel Cobalt dynamic accent */
+  --cd-accent: #1b5cf0;
+  --cd-accent-hover: #164cc9;
+  --cd-accent-soft: #e8f0fe;
+  --cd-accent-ink: #113fa8;
+
+  /* Light neutral Pixel surfaces */
+  --cd-canvas: #f4f6fa;
+  --cd-surface: #ffffff;
+  --cd-surface-alt: #eef2f8;
+  --cd-border: #e1e6ef;
+  --cd-ink: #181c24;
+  --cd-ink-muted: #5a6372;
+}
+
+.dark {
+  --cd-accent: #6c9bff;
+  --cd-accent-hover: #85adff;
+  --cd-accent-soft: #1a2842;
+  --cd-accent-ink: #b8ceff;
+
+  --cd-canvas: #0e1117;
+  --cd-surface: #151a22;
+  --cd-surface-alt: #1d2430;
+  --cd-border: #27303f;
+  --cd-ink: #e8edf5;
+  --cd-ink-muted: #93a0b4;
+}
+
+/* Material You Accent Presets */
+[data-accent="sage"] {
+  --cd-accent: #1f6f54;
+  --cd-accent-hover: #185943;
+  --cd-accent-soft: #e2f3ec;
+  --cd-accent-ink: #124a37;
+}
+.dark[data-accent="sage"] {
+  --cd-accent: #6bd0ac;
+  --cd-accent-hover: #84dbb9;
+  --cd-accent-soft: #163027;
+  --cd-accent-ink: #a8e8d0;
+}
+
+[data-accent="terracotta"] {
+  --cd-accent: #b84a27;
+  --cd-accent-hover: #993c1f;
+  --cd-accent-soft: #fbeae4;
+  --cd-accent-ink: #802f16;
+}
+.dark[data-accent="terracotta"] {
+  --cd-accent: #f09576;
+  --cd-accent-hover: #f4ac94;
+  --cd-accent-soft: #331e18;
+  --cd-accent-ink: #f8cbbd;
+}
+
+[data-accent="iris"] {
+  --cd-accent: #5b46c6;
+  --cd-accent-hover: #4936ab;
+  --cd-accent-soft: #eeebfb;
+  --cd-accent-ink: #3d2d94;
+}
+.dark[data-accent="iris"] {
+  --cd-accent: #a699f5;
+  --cd-accent-hover: #bbb0f8;
+  --cd-accent-soft: #241f3f;
+  --cd-accent-ink: #d4cefc;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: var(--cd-canvas);
+  color: var(--cd-ink);
+  font-family: var(--cd-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono {
+  font-family: var(--cd-font-mono);
+}
+
+/* CodeMirror overrides to match Material 3 surfaces seamlessly */
+.cm-editor {
+  height: 100%;
+  font-family: var(--cd-font-mono) !important;
+  background-color: transparent !important;
+}
+
+.cm-editor.cm-focused {
+  outline: none !important;
+}
+
+.cm-scroller {
+  font-family: var(--cd-font-mono) !important;
+  line-height: 1.6;
+}
+
+.cm-gutters {
+  background-color: var(--cd-surface) !important;
+  border-right: 1px solid var(--cd-border) !important;
+  color: var(--cd-ink-muted) !important;
+}
+
+/* Thin subtle scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 134, 156, 0.35) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(120, 134, 156, 0.35);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}

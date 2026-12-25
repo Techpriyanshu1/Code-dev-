@@ -1,0 +1,3 @@
+# Python standard library runs offline with zero installs.
+# For Android builds with Chaquopy, add verified packages to build.gradle.kts:
+#   chaquopy { defaultConfig { pip { install("requests") } } }

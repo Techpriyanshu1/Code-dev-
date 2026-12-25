@@ -1,0 +1,32 @@
+[
+  {
+    "id": "python-starter",
+    "name": "Python Starter",
+    "type": "python",
+    "description": "Python 3.11 script demonstrating local module imports and standard library.",
+    "createdAt": "2026-12-25T13:59:50.048Z",
+    "updatedAt": "2026-12-25T13:59:50.048Z",
+    "entryFile": "main.py",
+    "lastOpenedFile": "main.py"
+  },
+  {
+    "id": "php-local-site",
+    "name": "PHP Local Site",
+    "type": "php",
+    "description": "Real PHP 8.3 site with sessions, GET/POST handling, and instant mode test.",
+    "createdAt": "2026-12-25T13:59:50.048Z",
+    "updatedAt": "2026-12-25T13:59:50.048Z",
+    "entryFile": "index.php",
+    "lastOpenedFile": "index.php"
+  },
+  {
+    "id": "pixel-web-demo",
+    "name": "Pixel Web Demo",
+    "type": "html",
+    "description": "Multi-page HTML, CSS, and JavaScript starter with responsive styling.",
+    "createdAt": "2026-12-25T13:59:50.047Z",
+    "updatedAt": "2026-12-25T13:59:50.047Z",
+    "entryFile": "index.html",
+    "lastOpenedFile": "index.html"
+  }
+]

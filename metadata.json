@@ -1,0 +1,6 @@
+{
+  "name": "CODE DEV",
+  "description": "Your complete development environment, directly on Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
