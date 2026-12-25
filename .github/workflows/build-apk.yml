@@ -28,24 +28,25 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
 
-      - name: Build APK
-        run: |
-          if [ -f "app/build.gradle.kts" ]; then
-            gradle assembleDebug --stacktrace
-          else
-            echo "Android module not found at repository root. Extract the Android Release Kit ZIP to the repo root to enable APK builds."
-            exit 1
-          fi
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Save APK into apk/ folder
         run: |
           mkdir -p apk
           APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          test -n "$APK_FILE"
           cp "$APK_FILE" apk/code-dev.apk
 
       - name: Upload APK Artifact
