@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { DebugEntry, LocalServerState, ProjectMeta } from '../types';
+import { isNativeAndroid, nativeApi } from '../nativeBridge';
 
 interface PreviewViewProps {
   project: ProjectMeta | null;
@@ -38,11 +39,37 @@ export function PreviewView({
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [subPath, setSubPath] = useState(initialFile || '');
+  const [nativeHtml, setNativeHtml] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     setSubPath(initialFile || '');
   }, [initialFile, project?.id]);
+
+  useEffect(() => {
+    if (!project || !isNativeAndroid()) {
+      setNativeHtml(null);
+      return;
+    }
+    if (serverState?.running && serverState.projectId === project.id) {
+      setNativeHtml(null);
+      return;
+    }
+    let cancelled = false;
+    nativeApi
+      .buildPreviewHtml(project.id, subPath || project.entryFile)
+      .then((res) => {
+        if (!cancelled) setNativeHtml(res.html);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setNativeHtml(`<pre style="padding:20px;font-family:monospace">${String(err)}</pre>`);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [project, subPath, reloadNonce, serverState?.running, serverState?.projectId]);
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {
@@ -92,7 +119,11 @@ export function PreviewView({
   }
 
   const normalizedSub = subPath.replace(/^\/+/, '');
-  const iframeSrc = `/preview/${encodeURIComponent(project.id)}/${normalizedSub}?_r=${reloadNonce}`;
+  const useNativeServerUrl =
+    isNativeAndroid() && serverState?.running && serverState.projectId === project.id && serverState.url;
+  const iframeSrc = useNativeServerUrl
+    ? `${serverState.url}${normalizedSub}?_r=${reloadNonce}`
+    : `/preview/${encodeURIComponent(project.id)}/${normalizedSub}?_r=${reloadNonce}`;
   const displayUrl =
     serverState?.running && serverState.projectId === project.id && serverState.url
       ? `${serverState.url}${normalizedSub}`
@@ -149,15 +180,17 @@ export function PreviewView({
           className="flex-1 min-w-[160px] flex items-center px-3 py-1.5 rounded-xl bg-[var(--cd-canvas)] border border-[var(--cd-border)] text-xs font-mono text-[var(--cd-ink)]"
         >
           <span className="truncate flex-1">{displayUrl}</span>
-          <a
-            href={iframeSrc}
-            target="_blank"
-            rel="noreferrer"
-            title="Open in new tab"
-            className="ml-2 text-[var(--cd-ink-muted)] hover:text-[var(--cd-accent)]"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          {!isNativeAndroid() && (
+            <a
+              href={iframeSrc}
+              target="_blank"
+              rel="noreferrer"
+              title="Open in new tab"
+              className="ml-2 text-[var(--cd-ink-muted)] hover:text-[var(--cd-accent)]"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
         </form>
 
         <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--cd-surface-alt)] shrink-0">
@@ -211,7 +244,8 @@ export function PreviewView({
           <iframe
             ref={iframeRef}
             title={`Preview: ${project.name}`}
-            src={iframeSrc}
+            src={nativeHtml === null ? iframeSrc : undefined}
+            srcDoc={nativeHtml !== null ? nativeHtml : undefined}
             sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
             className="w-full h-full border-0 bg-white"
           />

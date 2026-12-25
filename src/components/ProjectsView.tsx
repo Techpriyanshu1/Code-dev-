@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { ProjectMeta, ProjectType } from '../types';
 import { api, formatBytes, formatRelativeTime } from '../api';
+import { isNativeAndroid, nativeApi } from '../nativeBridge';
 
 interface ProjectsViewProps {
   projects: ProjectMeta[];
@@ -656,14 +657,43 @@ export function ProjectsView({
                       >
                         <Copy className="w-4 h-4" />
                       </button>
-                      <a
-                        href={`/api/projects/${encodeURIComponent(project.id)}/export`}
-                        download={`${project.id}.zip`}
-                        title="Export ZIP"
-                        className="p-2 rounded-full text-[var(--cd-ink-muted)] hover:text-[var(--cd-ink)] hover:bg-[var(--cd-surface-alt)]"
-                      >
-                        <Download className="w-4 h-4" />
-                      </a>
+                      {isNativeAndroid() ? (
+                        <button
+                          type="button"
+                          title="Export ZIP"
+                          onClick={async () => {
+                            try {
+                              const { files } = await nativeApi.exportProjectFiles(project.id);
+                              const zip = new JSZip();
+                              for (const [rel, content] of Object.entries(files)) {
+                                zip.file(rel, content);
+                              }
+                              const blob = await zip.generateAsync({ type: 'blob' });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement('a');
+                              a.href = url;
+                              a.download = `${project.id}.zip`;
+                              a.click();
+                              setTimeout(() => URL.revokeObjectURL(url), 1500);
+                              onNotify(`Exported ${project.name}.zip`);
+                            } catch (err) {
+                              onNotify(err instanceof Error ? err.message : 'Export failed');
+                            }
+                          }}
+                          className="p-2 rounded-full text-[var(--cd-ink-muted)] hover:text-[var(--cd-ink)] hover:bg-[var(--cd-surface-alt)] cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <a
+                          href={`/api/projects/${encodeURIComponent(project.id)}/export`}
+                          download={`${project.id}.zip`}
+                          title="Export ZIP"
+                          className="p-2 rounded-full text-[var(--cd-ink-muted)] hover:text-[var(--cd-ink)] hover:bg-[var(--cd-surface-alt)]"
+                        >
+                          <Download className="w-4 h-4" />
+                        </a>
+                      )}
                       <button
                         type="button"
                         title="Delete"

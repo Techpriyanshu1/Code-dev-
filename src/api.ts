@@ -10,6 +10,7 @@ import type {
   RuntimeStatusResponse,
   SqlExecutionResponse,
 } from './types';
+import { isNativeAndroid, nativeApi } from './nativeBridge';
 
 async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -27,8 +28,10 @@ async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  getStatus: () => jsonRequest<RuntimeStatusResponse>('/api/status'),
-  getProjects: () => jsonRequest<{ projects: ProjectMeta[] }>('/api/projects'),
+  getStatus: () =>
+    isNativeAndroid() ? nativeApi.getStatus() : jsonRequest<RuntimeStatusResponse>('/api/status'),
+  getProjects: () =>
+    isNativeAndroid() ? nativeApi.getProjects() : jsonRequest<{ projects: ProjectMeta[] }>('/api/projects'),
   createProject: (opts: {
     name?: string;
     type?: ProjectType;
@@ -37,66 +40,90 @@ export const api = {
     files?: Record<string, string>;
     useTemplate?: boolean;
   }) =>
-    jsonRequest<{ project: ProjectMeta }>('/api/projects', {
-      method: 'POST',
-      body: JSON.stringify(opts),
-    }),
+    isNativeAndroid()
+      ? nativeApi.createProject(opts)
+      : jsonRequest<{ project: ProjectMeta }>('/api/projects', {
+          method: 'POST',
+          body: JSON.stringify(opts),
+        }),
   updateProject: (id: string, patch: { name?: string; description?: string; lastOpenedFile?: string }) =>
-    jsonRequest<{ project: ProjectMeta }>(`/api/projects/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    }),
+    isNativeAndroid()
+      ? nativeApi.updateProject(id, patch)
+      : jsonRequest<{ project: ProjectMeta }>(`/api/projects/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(patch),
+        }),
   duplicateProject: (id: string) =>
-    jsonRequest<{ project: ProjectMeta }>(`/api/projects/${encodeURIComponent(id)}/duplicate`, {
-      method: 'POST',
-    }),
+    isNativeAndroid()
+      ? nativeApi.duplicateProject(id)
+      : jsonRequest<{ project: ProjectMeta }>(`/api/projects/${encodeURIComponent(id)}/duplicate`, {
+          method: 'POST',
+        }),
   deleteProject: (id: string) =>
-    jsonRequest<{ deleted: string }>(`/api/projects/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
+    isNativeAndroid()
+      ? nativeApi.deleteProject(id)
+      : jsonRequest<{ deleted: string }>(`/api/projects/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        }),
   importProject: (name: string, files: Record<string, string>, type?: ProjectType) =>
-    jsonRequest<{ project: ProjectMeta }>('/api/projects/import', {
-      method: 'POST',
-      body: JSON.stringify({ name, files, type }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.importProject(name, files, type)
+      : jsonRequest<{ project: ProjectMeta }>('/api/projects/import', {
+          method: 'POST',
+          body: JSON.stringify({ name, files, type }),
+        }),
   listFiles: (projectId: string) =>
-    jsonRequest<{ files: FileEntry[] }>(`/api/projects/${encodeURIComponent(projectId)}/files`),
+    isNativeAndroid()
+      ? nativeApi.listFiles(projectId)
+      : jsonRequest<{ files: FileEntry[] }>(`/api/projects/${encodeURIComponent(projectId)}/files`),
   readFile: (projectId: string, filePath: string) =>
-    jsonRequest<{ path: string; content: string; size: number; modifiedAt: string }>(
-      `/api/projects/${encodeURIComponent(projectId)}/file?path=${encodeURIComponent(filePath)}`
-    ),
+    isNativeAndroid()
+      ? nativeApi.readFile(projectId, filePath)
+      : jsonRequest<{ path: string; content: string; size: number; modifiedAt: string }>(
+          `/api/projects/${encodeURIComponent(projectId)}/file?path=${encodeURIComponent(filePath)}`
+        ),
   saveFile: (projectId: string, filePath: string, content: string) =>
-    jsonRequest<{ saved: boolean; path: string; size: number }>(
-      `/api/projects/${encodeURIComponent(projectId)}/file`,
-      {
-        method: 'PUT',
-        body: JSON.stringify({ path: filePath, content }),
-      }
-    ),
+    isNativeAndroid()
+      ? nativeApi.saveFile(projectId, filePath, content)
+      : jsonRequest<{ saved: boolean; path: string; size: number }>(
+          `/api/projects/${encodeURIComponent(projectId)}/file`,
+          {
+            method: 'PUT',
+            body: JSON.stringify({ path: filePath, content }),
+          }
+        ),
   createFolder: (projectId: string, folderPath: string) =>
-    jsonRequest<{ created: string }>(`/api/projects/${encodeURIComponent(projectId)}/mkdir`, {
-      method: 'POST',
-      body: JSON.stringify({ path: folderPath }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.createFolder(projectId, folderPath)
+      : jsonRequest<{ created: string }>(`/api/projects/${encodeURIComponent(projectId)}/mkdir`, {
+          method: 'POST',
+          body: JSON.stringify({ path: folderPath }),
+        }),
   renamePath: (projectId: string, oldPath: string, newPath: string) =>
-    jsonRequest<{ oldPath: string; newPath: string }>(
-      `/api/projects/${encodeURIComponent(projectId)}/rename`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ oldPath, newPath }),
-      }
-    ),
+    isNativeAndroid()
+      ? nativeApi.renamePath(projectId, oldPath, newPath)
+      : jsonRequest<{ oldPath: string; newPath: string }>(
+          `/api/projects/${encodeURIComponent(projectId)}/rename`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ oldPath, newPath }),
+          }
+        ),
   deletePath: (projectId: string, relPath: string) =>
-    jsonRequest<{ deleted: string }>(
-      `/api/projects/${encodeURIComponent(projectId)}/file?path=${encodeURIComponent(relPath)}`,
-      {
-        method: 'DELETE',
-      }
-    ),
+    isNativeAndroid()
+      ? nativeApi.deletePath(projectId, relPath)
+      : jsonRequest<{ deleted: string }>(
+          `/api/projects/${encodeURIComponent(projectId)}/file?path=${encodeURIComponent(relPath)}`,
+          {
+            method: 'DELETE',
+          }
+        ),
   searchProject: (projectId: string, q: string) =>
-    jsonRequest<{ matches: Array<{ file: string; line: number; text: string }> }>(
-      `/api/projects/${encodeURIComponent(projectId)}/search?q=${encodeURIComponent(q)}`
-    ),
+    isNativeAndroid()
+      ? nativeApi.searchProject(projectId, q)
+      : jsonRequest<{ matches: Array<{ file: string; line: number; text: string }> }>(
+          `/api/projects/${encodeURIComponent(projectId)}/search?q=${encodeURIComponent(q)}`
+        ),
   runPython: (opts: {
     projectId: string;
     filePath?: string;
@@ -105,95 +132,133 @@ export const api = {
     timeoutMs?: number;
     runId?: string;
   }) =>
-    jsonRequest<ExecutionResult>('/api/run/python', {
-      method: 'POST',
-      body: JSON.stringify(opts),
-    }),
+    isNativeAndroid()
+      ? nativeApi.runPython(opts)
+      : jsonRequest<ExecutionResult>('/api/run/python', {
+          method: 'POST',
+          body: JSON.stringify(opts),
+        }),
   stopPython: (runId?: string) =>
-    jsonRequest<{ stopped: number }>('/api/run/python/stop', {
-      method: 'POST',
-      body: JSON.stringify({ runId }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.stopPython()
+      : jsonRequest<{ stopped: number }>('/api/run/python/stop', {
+          method: 'POST',
+          body: JSON.stringify({ runId }),
+        }),
   runPhp: (opts: { projectId: string; filePath?: string; code?: string; timeoutMs?: number }) =>
-    jsonRequest<ExecutionResult>('/api/run/php', {
-      method: 'POST',
-      body: JSON.stringify(opts),
-    }),
+    isNativeAndroid()
+      ? nativeApi.runPhp(opts)
+      : jsonRequest<ExecutionResult>('/api/run/php', {
+          method: 'POST',
+          body: JSON.stringify(opts),
+        }),
   execTerminal: (projectId: string, command: string, cwd: string) =>
-    jsonRequest<{ stdout: string; stderr: string; cwd: string; clear?: boolean; exitCode: number }>(
-      '/api/terminal/exec',
-      {
-        method: 'POST',
-        body: JSON.stringify({ projectId, command, cwd }),
-      }
-    ),
-  getServerStatus: () => jsonRequest<LocalServerState>('/api/server/status'),
+    isNativeAndroid()
+      ? nativeApi.execTerminal(projectId, command, cwd)
+      : jsonRequest<{ stdout: string; stderr: string; cwd: string; clear?: boolean; exitCode: number }>(
+          '/api/terminal/exec',
+          {
+            method: 'POST',
+            body: JSON.stringify({ projectId, command, cwd }),
+          }
+        ),
+  getServerStatus: () =>
+    isNativeAndroid()
+      ? nativeApi.getServerStatus()
+      : jsonRequest<LocalServerState>('/api/server/status'),
   startServer: (projectId: string, port?: number) =>
-    jsonRequest<LocalServerState>('/api/server/start', {
-      method: 'POST',
-      body: JSON.stringify({ projectId, port }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.startServer(projectId, port)
+      : jsonRequest<LocalServerState>('/api/server/start', {
+          method: 'POST',
+          body: JSON.stringify({ projectId, port }),
+        }),
   stopServer: () =>
-    jsonRequest<LocalServerState>('/api/server/stop', {
-      method: 'POST',
-    }),
+    isNativeAndroid()
+      ? nativeApi.stopServer()
+      : jsonRequest<LocalServerState>('/api/server/stop', {
+          method: 'POST',
+        }),
   restartServer: (projectId?: string, port?: number) =>
-    jsonRequest<LocalServerState>('/api/server/restart', {
-      method: 'POST',
-      body: JSON.stringify({ projectId, port }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.restartServer(projectId, port)
+      : jsonRequest<LocalServerState>('/api/server/restart', {
+          method: 'POST',
+          body: JSON.stringify({ projectId, port }),
+        }),
   clearServerLogs: () =>
-    jsonRequest<{ cleared: boolean }>('/api/server/logs/clear', {
-      method: 'POST',
-    }),
-  getPythonPackages: () => jsonRequest<PythonPackageInfo>('/api/packages/python'),
+    isNativeAndroid()
+      ? nativeApi.clearServerLogs()
+      : jsonRequest<{ cleared: boolean }>('/api/server/logs/clear', {
+          method: 'POST',
+        }),
+  getPythonPackages: () =>
+    isNativeAndroid()
+      ? nativeApi.getPythonPackages()
+      : jsonRequest<PythonPackageInfo>('/api/packages/python'),
   listDatabases: () =>
-    jsonRequest<{ databases: DbSummary[]; sqliteVersion: string }>('/api/db'),
+    isNativeAndroid()
+      ? nativeApi.listDatabases()
+      : jsonRequest<{ databases: DbSummary[]; sqliteVersion: string }>('/api/db'),
   createDatabase: (name: string) =>
-    jsonRequest<{ created: string }>('/api/db', {
-      method: 'POST',
-      body: JSON.stringify({ name }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.createDatabase(name)
+      : jsonRequest<{ created: string }>('/api/db', {
+          method: 'POST',
+          body: JSON.stringify({ name }),
+        }),
   deleteDatabase: (name: string) =>
-    jsonRequest<{ deleted: string }>(`/api/db/${encodeURIComponent(name)}`, {
-      method: 'DELETE',
-    }),
+    isNativeAndroid()
+      ? nativeApi.deleteDatabase(name)
+      : jsonRequest<{ deleted: string }>(`/api/db/${encodeURIComponent(name)}`, {
+          method: 'DELETE',
+        }),
   inspectDatabase: (name: string) =>
-    jsonRequest<{ tables: DbTableInfo[]; sqliteVersion: string }>(
-      `/api/db/${encodeURIComponent(name)}`
-    ),
+    isNativeAndroid()
+      ? nativeApi.inspectDatabase(name)
+      : jsonRequest<{ tables: DbTableInfo[]; sqliteVersion: string }>(
+          `/api/db/${encodeURIComponent(name)}`
+        ),
   runSqlQuery: (name: string, sql: string) =>
-    jsonRequest<SqlExecutionResponse>(`/api/db/${encodeURIComponent(name)}/query`, {
-      method: 'POST',
-      body: JSON.stringify({ sql }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.runSqlQuery(name, sql)
+      : jsonRequest<SqlExecutionResponse>(`/api/db/${encodeURIComponent(name)}/query`, {
+          method: 'POST',
+          body: JSON.stringify({ sql }),
+        }),
   getTableRows: (name: string, table: string, limit = 100, offset = 0) =>
-    jsonRequest<{
-      columns: string[];
-      rows: Array<Array<string | number | null>>;
-      total: number;
-    }>(
-      `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows?limit=${limit}&offset=${offset}`
-    ),
+    isNativeAndroid()
+      ? nativeApi.getTableRows(name, table, limit, offset)
+      : jsonRequest<{
+          columns: string[];
+          rows: Array<Array<string | number | null>>;
+          total: number;
+        }>(
+          `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows?limit=${limit}&offset=${offset}`
+        ),
   insertTableRow: (
     name: string,
     table: string,
     values: Record<string, string | number | null>
   ) =>
-    jsonRequest<{ rowid: number }>(
-      `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ values }),
-      }
-    ),
+    isNativeAndroid()
+      ? nativeApi.insertTableRow(name, table, values)
+      : jsonRequest<{ rowid: number }>(
+          `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ values }),
+          }
+        ),
   deleteTableRow: (name: string, table: string, rowid: number) =>
-    jsonRequest<{ deleted: boolean }>(
-      `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(String(rowid))}`,
-      {
-        method: 'DELETE',
-      }
-    ),
+    isNativeAndroid()
+      ? nativeApi.deleteTableRow(name, table, rowid)
+      : jsonRequest<{ deleted: boolean }>(
+          `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(String(rowid))}`,
+          {
+            method: 'DELETE',
+          }
+        ),
   createTable: (
     name: string,
     tableName: string,
@@ -205,22 +270,28 @@ export const api = {
       notNull?: boolean;
     }>
   ) =>
-    jsonRequest<{ created: string }>(`/api/db/${encodeURIComponent(name)}/tables`, {
-      method: 'POST',
-      body: JSON.stringify({ tableName, columns }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.createTable(name, tableName, columns)
+      : jsonRequest<{ created: string }>(`/api/db/${encodeURIComponent(name)}/tables`, {
+          method: 'POST',
+          body: JSON.stringify({ tableName, columns }),
+        }),
   dropTable: (name: string, table: string) =>
-    jsonRequest<{ dropped: string }>(
-      `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}`,
-      {
-        method: 'DELETE',
-      }
-    ),
+    isNativeAndroid()
+      ? nativeApi.dropTable(name, table)
+      : jsonRequest<{ dropped: string }>(
+          `/api/db/${encodeURIComponent(name)}/tables/${encodeURIComponent(table)}`,
+          {
+            method: 'DELETE',
+          }
+        ),
   importSql: (name: string, sql: string) =>
-    jsonRequest<{ imported: boolean }>(`/api/db/${encodeURIComponent(name)}/import`, {
-      method: 'POST',
-      body: JSON.stringify({ sql }),
-    }),
+    isNativeAndroid()
+      ? nativeApi.importSql(name, sql)
+      : jsonRequest<{ imported: boolean }>(`/api/db/${encodeURIComponent(name)}/import`, {
+          method: 'POST',
+          body: JSON.stringify({ sql }),
+        }),
 };
 
 export function formatBytes(bytes: number): string {

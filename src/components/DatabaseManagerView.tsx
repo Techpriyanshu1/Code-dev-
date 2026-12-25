@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { DbSummary, DbTableInfo, SqlExecutionResponse } from '../types';
 import { api, formatBytes } from '../api';
+import { isNativeAndroid, nativeApi } from '../nativeBridge';
 import { CodeMirrorEditor } from './CodeMirrorEditor';
 
 interface DatabaseManagerViewProps {
@@ -280,14 +281,39 @@ export function DatabaseManagerView({ isDark, onNotify }: DatabaseManagerViewPro
                 <Upload className="w-3.5 h-3.5" />
                 Import SQL
               </button>
-              <a
-                href={`/api/db/${encodeURIComponent(activeDb)}/export`}
-                download={`${activeDb}.sql`}
-                className="pixel-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-[var(--cd-surface)] border border-[var(--cd-border)] text-[var(--cd-ink)]"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Export SQL
-              </a>
+              {isNativeAndroid() ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const { sql, fileName } = await nativeApi.exportDatabaseSql(activeDb);
+                      const blob = new Blob([sql], { type: 'application/sql' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = fileName;
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 1500);
+                      onNotify(`Exported ${fileName}`);
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Export failed');
+                    }
+                  }}
+                  className="pixel-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-[var(--cd-surface)] border border-[var(--cd-border)] text-[var(--cd-ink)] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export SQL
+                </button>
+              ) : (
+                <a
+                  href={`/api/db/${encodeURIComponent(activeDb)}/export`}
+                  download={`${activeDb}.sql`}
+                  className="pixel-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-[var(--cd-surface)] border border-[var(--cd-border)] text-[var(--cd-ink)]"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export SQL
+                </a>
+              )}
             </>
           )}
           <button
