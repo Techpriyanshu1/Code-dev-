@@ -816,11 +816,12 @@ print("Squares:", squares)
             description = "PHP starter template (requires native libphp.so for on-device execution)",
             entryFile = "index.php",
             files = mapOf(
-                "index.php" to """<?php
-$greeting = "Hello from CODE DEV PHP";
-echo "<h1>{$greeting}</h1>\\n";
-echo "<p>Add libphp.so to jniLibs/<abi>/ to execute PHP directly on Android.</p>\\n";
-"""
+                "index.php" to (
+                    "<?php\\n" +
+                    "\\$greeting = \\"Hello from CODE DEV PHP\\";\\n" +
+                    "echo \\"<h1>{\\$greeting}</h1>\\\\n\\";\\n" +
+                    "echo \\"<p>Add libphp.so to jniLibs/<abi>/ to execute PHP directly on Android.</p>\\\\n\\";\\n"
+                )
             )
         )
     }
@@ -1847,12 +1848,13 @@ echo "<p>Add libphp.so to jniLibs/<abi>/ to execute PHP directly on Android.</p>
                 lastBindErr = e
             }
         }
-        if (boundSocket == null) {
-            serverLastError = lastBindErr?.message ?: "Failed to bind loopback socket"
-            error(serverLastError!!)
+        val activeSocket = boundSocket ?: run {
+            val msg = lastBindErr?.message ?: "Failed to bind loopback socket"
+            serverLastError = msg
+            error(msg)
         }
 
-        serverSocket = boundSocket
+        serverSocket = activeSocket
         serverPort = actualPort
         serverProjectId = projectId
         serverProjectName = meta?.optString("name", projectId) ?: projectId
@@ -1865,9 +1867,9 @@ echo "<p>Add libphp.so to jniLibs/<abi>/ to execute PHP directly on Android.</p>
         pushServerLog("info", "Loopback server started on http://127.0.0.1:$actualPort/ for $serverProjectName")
 
         serverThread = Thread({
-            while (serverRunning.get() && !boundSocket.isClosed) {
+            while (serverRunning.get() && !activeSocket.isClosed) {
                 val client = try {
-                    boundSocket.accept()
+                    activeSocket.accept()
                 } catch (_: Throwable) {
                     break
                 }
