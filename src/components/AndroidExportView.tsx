@@ -35,25 +35,40 @@ export function AndroidExportView({ isDark, onNotify }: AndroidExportViewProps) 
   const selectedFile =
     ANDROID_PROJECT_FILES.find((f) => f.path === selectedPath) || ANDROID_PROJECT_FILES[0];
 
-  const handleDownloadZip = async () => {
+  const handleDownloadZip = async (endpoint: string, filename: string) => {
     setDownloading(true);
     try {
-      const zip = new JSZip();
-      for (const file of ANDROID_PROJECT_FILES) {
-        zip.file(file.path, file.content);
-      }
-      const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+      const res = await fetch(endpoint);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'code-dev-android-studio.zip';
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
-      onNotify('Downloaded code-dev-android-studio.zip');
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'ZIP export failed');
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      onNotify(`Downloaded ${filename}`);
+    } catch {
+      try {
+        const zip = new JSZip();
+        for (const file of ANDROID_PROJECT_FILES) {
+          zip.file(file.path, file.content);
+        }
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        onNotify(`Downloaded ${filename}`);
+      } catch (err) {
+        onNotify(err instanceof Error ? err.message : 'ZIP export failed');
+      }
     } finally {
       setDownloading(false);
     }
@@ -77,7 +92,7 @@ export function AndroidExportView({ isDark, onNotify }: AndroidExportViewProps) 
               Android Release Kit
             </h1>
             <p className="text-sm text-[var(--cd-ink-muted)]">
-              Obfuscated R8 release build config, private source bundle, and features-only README.
+              Complete project ZIP, ready-to-build Android Studio bundle (with prebuilt Pixel OS UI), and features-only README.
             </p>
           </div>
         </div>
@@ -93,7 +108,16 @@ export function AndroidExportView({ isDark, onNotify }: AndroidExportViewProps) 
           <button
             type="button"
             disabled={downloading}
-            onClick={handleDownloadZip}
+            onClick={() => handleDownloadZip('/api/project/export-zip', 'code-dev-full-project.zip')}
+            className="pixel-press inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-[var(--cd-surface)] border border-[var(--cd-border)] text-[var(--cd-ink)] hover:bg-[var(--cd-surface-alt)] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            {downloading ? 'Packaging…' : 'Full Project ZIP'}
+          </button>
+          <button
+            type="button"
+            disabled={downloading}
+            onClick={() => handleDownloadZip('/api/android/export-zip', 'code-dev-android-studio.zip')}
             className="pixel-press inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-[var(--cd-accent)] hover:bg-[var(--cd-accent-hover)] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-4 h-4" />

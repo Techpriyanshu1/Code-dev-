@@ -60,9 +60,22 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          set -o pipefail
           PY_BIN=$(which python3.11 || which python3)
           echo "Using Chaquopy buildPython: $PY_BIN ($($PY_BIN --version))"
-          gradle assembleDebug -PbuildPython="$PY_BIN" --no-daemon --stacktrace
+          gradle assembleDebug -PbuildPython="$PY_BIN" --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log
+
+      - name: Show exact error summary if build fails
+        if: failure()
+        run: |
+          if [ -f /tmp/gradle.log ]; then
+            echo "### Build Error Summary" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -nE "FAILURE:|What went wrong:|> Task .* FAILED|^e: |Exception:|Caused by:" /tmp/gradle.log | head -n 40 >> "$GITHUB_STEP_SUMMARY" || tail -n 40 /tmp/gradle.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            FIRST_ERR=$(grep -m1 -E "^e: |What went wrong:|Caused by:" /tmp/gradle.log || tail -n 1 /tmp/gradle.log)
+            echo "::error title=Gradle Build Error::${FIRST_ERR}"
+          fi
 
       - name: Save APK
         run: |

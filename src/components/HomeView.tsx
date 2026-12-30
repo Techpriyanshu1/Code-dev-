@@ -12,6 +12,7 @@ import {
 import type { NavTab, ProjectMeta, ProjectType, RuntimeStatusResponse } from '../types';
 import { formatBytes, formatRelativeTime } from '../api';
 import { CodeDevLogo } from './CodeDevLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HomeViewProps {
   projects: ProjectMeta[];
@@ -66,6 +67,7 @@ export function HomeView({
             <Play className="w-4 h-4 fill-current" />
             Open Editor
           </button>
+          <PWAInstallButton />
           <button
             type="button"
             onClick={() => onNavigate('android')}

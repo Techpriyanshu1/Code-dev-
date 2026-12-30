@@ -686,6 +686,85 @@ async function bootstrap() {
     res.json({ cleared: true });
   });
 
+  // Helper to recursively add files into a JSZip archive safely
+  const addDirectoryToZip = (
+    zip: JSZip,
+    rootDir: string,
+    relPrefix: string,
+    skipNames: Set<string>,
+    skipRelPrefixes: string[]
+  ) => {
+    const absDir = path.join(rootDir, relPrefix);
+    if (!fs.existsSync(absDir)) return;
+    const entries = fs.readdirSync(absDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (skipNames.has(entry.name)) continue;
+      const relPath = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+      if (skipRelPrefixes.some((p) => relPath === p || relPath.startsWith(`${p}/`))) continue;
+      const fullPath = path.join(rootDir, relPath);
+      if (entry.isDirectory()) {
+        addDirectoryToZip(zip, rootDir, relPath, skipNames, skipRelPrefixes);
+      } else if (entry.isFile()) {
+        zip.file(relPath, fs.readFileSync(fullPath));
+      }
+    }
+  };
+
+  // Complete Android Studio project ZIP (includes prebuilt app/src/main/assets/www/)
+  app.get('/api/android/export-zip', async (_req, res) => {
+    try {
+      const rootDir = process.cwd();
+      const zip = new JSZip();
+      const rootFiles = [
+        'settings.gradle.kts',
+        'build.gradle.kts',
+        'gradle.properties',
+        'apk/README.md',
+        '.github/workflows/build-apk.yml',
+      ];
+      for (const rel of rootFiles) {
+        const full = path.join(rootDir, rel);
+        if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+          zip.file(rel, fs.readFileSync(full));
+        }
+      }
+      addDirectoryToZip(
+        zip,
+        rootDir,
+        'app',
+        new Set(['build', '.gradle', '.DS_Store']),
+        ['app/src/main/assets/www/assets/aistudio']
+      );
+      const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="code-dev-android-studio.zip"');
+      res.send(buf);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  // Full project source ZIP (Web IDE + Express backend + Android Studio project + assets)
+  app.get('/api/project/export-zip', async (_req, res) => {
+    try {
+      const rootDir = process.cwd();
+      const zip = new JSZip();
+      addDirectoryToZip(
+        zip,
+        rootDir,
+        '',
+        new Set(['node_modules', 'dist', '.git', '.gradle', 'build', '.DS_Store', '.codedev-workspace', 'server.mjs', 'coverage']),
+        ['public/assets/aistudio', 'app/src/main/assets/www/assets/aistudio']
+      );
+      const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="code-dev-full-project.zip"');
+      res.send(buf);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
   // Live preview route for HTML/CSS/JS AND real PHP execution (handles GET & POST, relative links, sessions)
   app.all('/preview/:projectId/*', async (req, res) => {
     try {
