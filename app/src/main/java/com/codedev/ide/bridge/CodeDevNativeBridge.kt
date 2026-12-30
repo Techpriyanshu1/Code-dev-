@@ -1895,7 +1895,10 @@ print("Squares:", squares)
 })();</script>"""
 
         html = if (html.contains("</head>", ignoreCase = true)) {
-            html.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE)) { "$bridgeScript\n</head>" }
+            Regex("</head>", RegexOption.IGNORE_CASE).replaceFirst(
+                html,
+                Regex.escapeReplacement("$bridgeScript\n</head>")
+            )
         } else {
             bridgeScript + "\n" + html
         }
